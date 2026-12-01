@@ -12,8 +12,8 @@
     <ul class="nav nav-pills flex-column mb-auto">
         <li class="nav-item">
             <a href="index.php"
-                class="nav-link<?php if (!$uc || $uc === 'accueil') { ?> active<?php } ?>"
-                <?php if (!$uc || $uc === 'accueil') { ?>aria-current="page" <?php } ?>>
+                class="nav-link<?php if (!$uc || $uc === 'accueil' || $uc === 'accueilComptable') { ?> active<?php } ?>"
+                <?php if (!$uc || $uc === 'accueil' || $uc === 'accueilComptable') { ?>aria-current="page" <?php } ?>>
                 <svg class="icon" aria-hidden="true" focusable="false">
                     <use href="./images/icons.svg#home"></use>
                 </svg>
@@ -21,6 +21,8 @@
             </a>
         </li>
 
+        <?php // je montre les liens de frais seulement au visiteur ?>
+        <?php if (($_SESSION['role'] ?? null) === 'visiteur') { ?>
         <li class="nav-item">
             <a href="index.php?uc=gererFrais&amp;action=saisirFrais"
                 class="nav-link<?php if ($uc === 'gererFrais') { ?> active<?php } ?>"
@@ -43,6 +45,8 @@
             </a>
         </li>
 
+        <?php } ?>
+
         <li class="nav-item">
             <a href="index.php?uc=deconnexion&amp;action=demandeDeconnexion"
                 class="nav-link<?php if ($uc === 'deconnexion') { ?> active<?php } ?>"
@@ -58,7 +62,13 @@
     <hr class="my-2">
 
     <div class="text-start">
-        <small class="d-block text-body-secondary">Visiteur médical</small>
+        <small class="d-block text-body-secondary">
+            <?php if (($_SESSION['role'] ?? null) === 'comptable') { ?>
+                Comptable
+            <?php } elseif (($_SESSION['role'] ?? null) === 'visiteur') { ?>
+                Visiteur médical
+            <?php } ?>
+        </small>
         <span class="d-block fw-semibold">
             <?= htmlspecialchars(
                 $_SESSION['prenom'] . ' ' . $_SESSION['nom'],

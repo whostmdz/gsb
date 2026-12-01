@@ -18,8 +18,8 @@
 use Outils\Utilitaires;
 
 $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-if (!$uc) {
-    $uc = 'demandeconnexion';
+if (!$action) {
+    $action = 'demandeConnexion';
 }
 
 switch ($action) {
@@ -59,15 +59,14 @@ switch ($action) {
             include PATH_VIEWS . 'v_code2facteurs.php';
         } else {
             Utilitaires::connecterA2f($code);
+            // je retourne à l'accueil après le code, le contrôleur choisit la vue selon mon rôle
             header('Location: index.php');
+            exit;
             
         }
     break;
     default:
-    if($visiteur['role']=="visiteur"){
-        header('Location: index.php?uc=accueil');
-    }else{
-        header('Location: index.php?uc=accueilComptable');
-    }
+        // je garde le formulaire ici car le compte n'est pas encore récupéré
+        include PATH_VIEWS . 'v_connexion.php';
         break;
 }

@@ -26,6 +26,8 @@ session_start();
 $pdo = PdoGsb::getPdoGsb();
 $estConnecte = Utilitaires::estConnecte();
 
+// je garde le html en mémoire pour pouvoir rediriger après la connexion
+ob_start();
 require PATH_VIEWS . 'v_entete.php';
 
 $uc = filter_input(INPUT_GET, 'uc', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
@@ -36,25 +38,37 @@ if ($uc && !$estConnecte) {
     $uc = 'accueil';
 }
 
-switch ($uc) {
-    case 'connexion':
-        include PATH_CTRLS . 'c_connexion.php';
-        break;
-    case 'accueil':
-        include PATH_CTRLS . 'c_accueil.php';
-        break;
-    case 'gererFrais':
-        include PATH_CTRLS . 'c_gererFrais.php';
-        break;
-    case 'etatFrais':
-        include PATH_CTRLS . 'c_etatFrais.php';
-        break;
-    case 'deconnexion':
-        include PATH_CTRLS . 'c_deconnexion.php';
-        break;
-    default:
-        Utilitaires::ajouterErreur('Page non trouvée, veuillez vérifier votre lien...');
-        include PATH_VIEWS . 'v_erreurs.php';
-        break;
+// je bloque les pages de frais du visiteur pour les autres rôles, même avec le lien direct
+if (in_array($uc, ['gererFrais', 'etatFrais'], true)
+    && ($_SESSION['role'] ?? null) !== 'visiteur') {
+    http_response_code(403);
+    Utilitaires::ajouterErreur("Vous n'avez pas accès à cette page.");
+    include PATH_VIEWS . 'v_erreurs.php';
+} else {
+    switch ($uc) {
+        case 'connexion':
+            include PATH_CTRLS . 'c_connexion.php';
+            break;
+        case 'accueil':
+            include PATH_CTRLS . 'c_accueil.php';
+            break;
+        case 'accueilComptable':
+            include PATH_CTRLS . 'c_accueilComptable.php';
+            break;
+        case 'gererFrais':
+            include PATH_CTRLS . 'c_gererFrais.php';
+            break;
+        case 'etatFrais':
+            include PATH_CTRLS . 'c_etatFrais.php';
+            break;
+        case 'deconnexion':
+            include PATH_CTRLS . 'c_deconnexion.php';
+            break;
+        default:
+            Utilitaires::ajouterErreur('Page non trouvée, veuillez vérifier votre lien...');
+            include PATH_VIEWS . 'v_erreurs.php';
+            break;
+    }
 }
 require PATH_VIEWS . 'v_pied.php';
+ob_end_flush();

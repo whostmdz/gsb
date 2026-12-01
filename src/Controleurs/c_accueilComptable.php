@@ -15,9 +15,13 @@
  * @link      http://www.reseaucerta.org Contexte « Laboratoire GSB »
  */
 
-if ($estConnecte) {
-    include_once PATH_VIEWS . 'v_entete.php';
-	include PATH_VIEWS . 'v_accueil.php';
-} else {
+if (!$estConnecte) {
     include PATH_VIEWS . 'v_connexion.php';
+} elseif (($_SESSION['role'] ?? null) === 'comptable') {
+    // je charge la vue comptable et pas celle du visiteur
+    include PATH_VIEWS . 'v_accueilComptable.php';
+} else {
+    http_response_code(403);
+    \Outils\Utilitaires::ajouterErreur("Cet accueil est réservé aux comptables.");
+    include PATH_VIEWS . 'v_erreurs.php';
 }
