@@ -19,7 +19,7 @@ if (!$estConnecte) {
     include PATH_VIEWS . 'v_connexion.php';
 } elseif (($_SESSION['role'] ?? null) === 'comptable') {
     // je charge la vue comptable et pas celle du visiteur
-    include PATH_VIEWS . 'v_accueilComptable.php';
+    include PATH_VIEWS . '/comptable/v_accueilComptable.php';
 } else {
     http_response_code(403);
     \Outils\Utilitaires::ajouterErreur("Cet accueil est réservé aux comptables.");

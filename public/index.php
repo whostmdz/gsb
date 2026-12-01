@@ -58,6 +58,9 @@ if (in_array($uc, ['gererFrais', 'etatFrais'], true)
         case 'gererFrais':
             include PATH_CTRLS . 'c_gererFrais.php';
             break;
+        case 'gererFraisComptable':
+            include PATH_CTRLS . 'c_gererFraisComptable.php';
+            break;
         case 'etatFrais':
             include PATH_CTRLS . 'c_etatFrais.php';
             break;
