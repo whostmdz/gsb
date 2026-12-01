@@ -1,0 +1,1492 @@
+whatILearned — mon mémo gsb, php et mvc
+=====================================
+
+mise à jour : 01/12/2026
+branche étudiée : dev
+code de référence : 8dc2e8e0d7c36aeafb88072d1aec2b0d5a95a95a
+
+mon objectif
+------------
+je veux comprendre mon projet et retrouver rapidement où intervenir si on me
+demande d'ajouter une fonctionnalité. ce fichier est un mémo de travail, pas une
+preuve que toutes les fonctionnalités sont terminées ou testées.
+
+je recherche les mots entre crochets avec ctrl + f. les exemples marqués
+« entraînement » ne sont pas ajoutés dans l'application. les noms proposés dans
+ces exemples ne sont donc pas forcément des fichiers ou méthodes déjà présents.
+
+ce document est utilisable hors ligne une fois le dépôt récupéré. je vérifie avec
+mon enseignant les documents et outils autorisés le jour de l'épreuve : ce mémo
+ne définit pas les règles de l'examen.
+
+sommaire rapide
+---------------
+[SOS]          je suis bloqué : où chercher en premier ?
+[PROJET]       le besoin métier et les missions
+[ETAT]         ce qui existe et ce qui reste à faire
+[MVC]          modèle, vue, contrôleur : qui fait quoi ?
+[FICHIERS]     la carte du dépôt
+[ROUTES]       index.php, uc, action et affichage
+[PARCOURS]     je suis une demande de consultation et un ajout de frais
+[PHP]          les bases php utiles dans mon projet
+[FORMULAIRE]   get, post, name, validation et affichage
+[PDO]          requêtes préparées, paramètres et résultats
+[METHODES]     les méthodes que je peux retrouver dans PdoGsb
+[BDD]          les tables, les identifiants et les relations
+[MIGRATION]    pourquoi utilisateur et visiteur sont séparés
+[SESSION]      connexion, rôle, session et a2f
+[DROITS]       accès, propriété des données et sécurité
+[METIER]       fiche de frais, refus, report et paiement
+[SQL]          jointures, agrégats, dates et transactions
+[INTERFACE]    bootstrap, sidebar et page comptable
+[EVOLUTION]    ma méthode pour ajouter une fonctionnalité
+[EXEMPLE]      un exemple complet : filtrer une liste de fiches par état
+[EXAMEN]       des évolutions possibles pour m'entraîner
+[DEBUG]        les erreurs fréquentes et comment les isoler
+[TESTS]        ma grille de vérification
+[COMMANDES]    démarrage, recherche et git
+[ORAL]         comment expliquer mes choix
+[A_COMPLETER]  ce que je mets à jour quand le projet sera terminé
+[SOURCES]      les documents utilisés
+
+
+[SOS] je suis bloqué : où chercher en premier ?
+---------------------------------------------
+je veux changer un texte, une carte ou un tableau : src/Vues/v_....php.
+je veux changer les liens du menu : src/Vues/v_sidebar.php.
+je veux créer une nouvelle rubrique : public/index.php, puis son contrôleur.
+je veux traiter un bouton ou un formulaire : le switch ($action) du contrôleur.
+je veux lire ou modifier des données : src/Modeles/PdoGsb.php.
+je veux ajouter une colonne : un script sql de migration, puis le php concerné.
+je veux savoir qui est connecté : resources/Outils/Utilitaires.php et $_SESSION.
+je veux comprendre un refus d'accès : index.php et les contrôles du contrôleur.
+je veux changer la présentation générale : public/styles/style.css et les vues.
+je veux vérifier les accès à la base : config/bdd.php, sans afficher ses secrets.
+
+avant de modifier quoi que ce soit, je note :
+1. l'adresse appelée et l'action déclenchée ;
+2. ce que je pensais obtenir ;
+3. ce que j'obtiens réellement, avec le message exact ;
+4. le rôle connecté et les données de test ;
+5. le dernier changement qui fonctionnait.
+
+je suis ensuite le trajet : entrée du formulaire, contrôleur, modèle, résultat,
+vue. je vérifie une étape à la fois au lieu de changer plusieurs fichiers au hasard.
+
+
+[PROJET] le besoin métier et les missions
+---------------------------------------
+gsb signifie galaxy swiss bourdin. l'application permet de déclarer et de suivre
+le remboursement des frais des visiteurs médicaux.
+
+le visiteur médical :
+- se connecte et renseigne sa fiche du mois ;
+- saisit des quantités de frais forfaitisés et des dépenses hors forfait ;
+- consulte ses propres fiches et leur état ;
+- doit pouvoir télécharger le pdf prévu par le sujet.
+
+le comptable :
+- se connecte avec son propre rôle ;
+- choisit un visiteur et un mois ;
+- contrôle les frais, corrige les quantités, traite les refus et les reports ;
+- enregistre les justificatifs et valide la fiche ;
+- suit la mise en paiement puis le remboursement.
+
+une fiche est identifiée par un visiteur ET un mois. le mois seul ne suffit pas :
+plusieurs visiteurs peuvent avoir une fiche pour décembre 2026.
+
+les huit tâches de la partie 3 du sujet sont :
+1. la validation des fiches ;
+2. le suivi du paiement ;
+3. la génération de documentation technique ;
+4. la conservation des frais refusés, exclus du remboursement ;
+5. le hachage des mots de passe ;
+6. le tarif kilométrique selon la puissance du véhicule ;
+7. la génération du pdf ;
+8. la réutilisation du pdf pour éviter de le générer inutilement.
+
+la migration bootstrap et la sidebar sont aussi des travaux réalisés dans mon
+projet. l'a2f par mail est un ajout présent dans mon code. je ne les confonds pas
+avec les huit tâches listées dans le pdf.
+
+je ne présente pas le refus, le report ou le pdf comme des fonctionnalités bonus
+pour l'examen : ils font déjà partie du travail demandé.
+
+
+[ETAT] ce qui existe et ce qui reste à faire
+------------------------------------------
+état constaté dans le code de dev à la date de ce mémo :
+- les pages de saisie et de consultation du visiteur existent ;
+- bootstrap 5.3 et une sidebar sont utilisés ;
+- le script de migration vers utilisateur existe ;
+- le script de hachage utilise argon2id ;
+- la connexion récupère le rôle et comporte une étape de code envoyé par mail ;
+- l'accueil est choisi selon le rôle enregistré en session ;
+- la route accueilComptable et son contrôle de rôle existent ;
+- la sidebar réserve les liens de saisie/consultation au visiteur ;
+- index.php bloque ces deux rubriques pour les autres rôles.
+
+ce qui n'est pas encore une fonctionnalité comptable terminée :
+- v_accueilComptable.php contient encore une alerte avec le texte « test » ;
+- les écrans et traitements complets de validation/paiement ne sont pas présents ;
+- les fonctions de refus, report, barème véhicule et pdf restent à développer
+  ou à vérifier lors des prochaines versions ;
+- tests/TODO.txt ne contient pas de suite de tests ;
+- docs/ existe, mais sa présence ne prouve pas qu'il correspond au code actuel.
+
+je ne peux pas déduire le contenu réel de la base installée à partir du dépôt.
+un script sql disponible ne prouve pas qu'il a été exécuté sur chaque machine.
+
+points du code actuel que je dois encore vérifier/corriger :
+- la session nommée idVisiteur reçoit actuellement l'id du compte utilisateur ;
+  je dois distinguer ces deux identifiants si leurs valeurs deviennent différentes ;
+- supprimerFraisHorsForfait() supprime par id de ligne seul : il manque un contrôle
+  de propriété et d'état avant de considérer cette suppression sécurisée ;
+- les écritures visiteur ne contrôlent pas toutes explicitement l'état de la fiche ;
+- la suppression passe actuellement par un lien get, sans jeton csrf ;
+- getLesInfosFicheFrais() annonce array mais fetch() peut retourner false ;
+- dernierMoisSaisi() doit gérer le cas d'un visiteur sans aucune fiche ;
+- dans c_etatFrais.php, les clés du tableau des mois sont des indices numériques :
+  $lesCles[0] n'est pas la valeur du mois. je dois aussi gérer une liste vide ;
+- le montant hors forfait est lié avec PDO::PARAM_INT dans la méthode d'insertion :
+  c'est inadapté à un montant décimal et les centimes doivent être vérifiés ;
+- getMdpUtilisateur() doit gérer un login absent avant de lire la propriété mdp ;
+- l'a2f doit encore être renforcée : expiration, essais limités, usage unique,
+  remise à zéro de l'ancienne validation et traitement des erreurs d'envoi ;
+- la vue du code a2f utilise encore des classes de bootstrap 3.
+
+ce sont des limites observées à cette date, pas une liste de corrections déjà faites.
+
+
+[MVC] modèle, vue, contrôleur : qui fait quoi ?
+---------------------------------------------
+mvc veut dire modèle, vue, contrôleur. dans mon projet, cela m'aide à séparer les
+responsabilités pour ne pas mélanger html, sql et décisions dans le même fichier.
+
+le modèle :
+je lui demande de récupérer ou de modifier des données. ici, PdoGsb regroupe les
+accès sql avec pdo. le modèle est plus large que la base elle-même : il représente
+aussi les données et les règles qui les concernent. dans cet existant, certaines
+validations sont dans Utilitaires et les contrôleurs.
+
+la vue :
+je lui donne les données à afficher. elle produit le html : formulaires, tableaux,
+titres, messages. elle peut contenir un foreach ou un if pour la présentation.
+je n'y écris pas de requête sql et je n'y décide pas seule des droits d'accès.
+
+le contrôleur :
+je récupère la demande, je vérifie les entrées et les droits, j'appelle les méthodes
+nécessaires, puis je choisis la vue à afficher ou une redirection.
+
+exemple : « afficher la fiche choisie »
+- le contrôleur récupère le mois demandé ;
+- le modèle récupère les lignes et les informations de la fiche ;
+- la vue affiche ces données dans des tableaux.
+
+public/index.php est le point d'entrée et le contrôleur frontal : il aiguille la
+requête vers le bon contrôleur. ce n'est pas une nouvelle page html par rubrique.
+
+ce que je gagne :
+- si je change le css, je n'ai pas à réécrire les requêtes ;
+- si je réutilise une lecture de fiche, je peux rappeler la méthode du modèle ;
+- si une erreur concerne une écriture en base, je sais où commencer à chercher.
+
+
+[FICHIERS] la carte du dépôt
+---------------------------
+public/index.php
+    point d'entrée, session, connexion pdo, routage, garde d'accès, entête et pied.
+
+config/define.php
+    définit PATH_VIEWS et PATH_CTRLS. ce sont des chemins du serveur, pas des urls.
+    actuellement : ../src/Vues/ et ../src/Controleurs/.
+
+config/bdd.php
+    définit les paramètres de connexion à la base. je ne copie pas les mots de
+    passe ou identifiants réels dans ce mémo, une capture ou un dépôt partagé.
+
+composer.json et vendor/autoload.php
+    composer configure le chargement des classes. le namespace Modeles correspond
+    à src/Modeles et Outils à resources/Outils. vendor est géré par composer.
+
+src/Modeles/PdoGsb.php
+    classe qui utilise pdo et contient les requêtes préparées.
+
+resources/Outils/Utilitaires.php
+    session, connexion, conversions de dates, validations et messages d'erreur.
+
+src/Controleurs/c_connexion.php
+    mot de passe, envoi du code a2f et vérification de ce code.
+
+src/Controleurs/c_accueil.php
+    choisit l'accueil selon le rôle, ou le formulaire si je ne suis pas connecté.
+
+src/Controleurs/c_accueilComptable.php
+    vérifie le rôle comptable puis inclut v_accueilComptable.php.
+
+src/Controleurs/c_gererFrais.php
+    saisie, modification des forfaits, ajout et suppression des hors forfait.
+
+src/Controleurs/c_etatFrais.php
+    sélection d'un mois et consultation des frais.
+
+src/Controleurs/c_deconnexion.php
+    traitement de la demande de déconnexion.
+
+src/Vues/v_entete.php et v_pied.php
+    parties communes de la page. des balises ouvertes dans l'un se ferment dans
+    l'autre : je vérifie le html complet, pas seulement un fichier isolé.
+
+src/Vues/v_sidebar.php
+    liens et identité affichée. le menu dépend du rôle.
+
+src/Vues/v_accueil.php et v_accueilComptable.php
+    accueils distincts. modifier l'un ne transforme pas automatiquement l'autre.
+
+src/Vues/v_connexion.php et v_code2facteurs.php
+    formulaires d'identification et de saisie du code reçu par mail.
+
+src/Vues/v_listeFraisForfait.php et v_listeFraisHorsForfait.php
+    affichage et formulaires de la saisie des frais.
+
+src/Vues/v_listeMois.php et v_etatFrais.php
+    choix du mois puis détail de la fiche consultée.
+
+src/Vues/v_erreurs.php
+    affichage des messages ajoutés par Utilitaires::ajouterErreur().
+
+public/styles/style.css, public/styles/bootstrap/bootstrap.css
+    mon css et le css bootstrap. je privilégie style.css pour mes adaptations.
+
+public/images/icons.svg
+    les icônes svg locales appelées avec <use href="...#nom-icone">.
+
+script/modif_bdd.txt
+    étapes de création d'utilisateur, copie des données et contraintes.
+
+script/migrer_mdp.php
+    migration des mots de passe non reconnus comme hashes vers argon2id.
+
+resources/bdd/gsb_restore.sql
+    un dump sql du dépôt. je vérifie sa date et son contenu avant de restaurer :
+    il ne remplace pas automatiquement les migrations faites après sa création.
+
+bin/gendatas/
+    scripts liés aux données. je les lis avant de les lancer : je ne les prends
+    pas pour des commandes de démarrage ou de clôture sans vérifier leur effet.
+
+docs/ et tests/
+    documentation générée et emplacement des tests. je les mets à jour.
+
+
+[ROUTES] index.php, uc, action et affichage
+----------------------------------------
+exemple d'adresse :
+index.php?uc=gererFrais&action=saisirFrais
+
+uc choisit une rubrique/un cas d'utilisation ; action choisit le traitement dans
+cette rubrique. ce sont des valeurs lues dans l'url, pas des noms magiques de php.
+
+routes actuellement présentes :
+connexion         : c_connexion.php
+accueil           : c_accueil.php
+accueilComptable  : c_accueilComptable.php
+gererFrais        : c_gererFrais.php
+etatFrais         : c_etatFrais.php
+deconnexion      : c_deconnexion.php
+
+actions actuelles de connexion :
+demandeConnexion, valideConnexion, valideA2fConnexion.
+
+actions actuelles de gestion des frais :
+saisirFrais, validerMajFraisForfait, validerCreationFrais, supprimerFrais.
+
+actions actuelles de consultation :
+selectionnerMois, voirEtatFrais.
+
+si je crée un contrôleur mais pas le case correspondant dans index.php, la route
+n'existe pas. créer un fichier ne suffit pas pour le rendre accessible.
+
+si j'ouvre index.php sans uc, il choisit accueil. c_accueil.php choisit ensuite
+l'accueil visiteur ou comptable selon $_SESSION['role'].
+
+dans le code actuel, index.php charge l'entête avant le contrôleur. ob_start()
+garde la sortie en mémoire pour que header('Location: ...') puisse encore envoyer
+une redirection. ob_end_flush() envoie le contenu à la fin de la page normale.
+après une redirection, exit arrête le traitement. une organisation qui traite
+les actions avant tout html peut aussi éviter ce besoin de tampon.
+
+un header de redirection n'inclut pas un fichier : il demande au navigateur de
+faire une nouvelle requête. un include exécute un fichier côté serveur pendant
+la requête actuelle. ce sont deux mécanismes différents.
+
+je garde les fichiers inclus dans une liste explicite de case. je ne construis
+pas un chemin d'include directement à partir d'une valeur libre de l'url.
+
+
+[PARCOURS] je suis une demande de bout en bout
+--------------------------------------------
+parcours 1 : consulter une fiche
+1. je clique « afficher mes fiches de frais » dans la sidebar.
+2. l'url contient uc=etatFrais et action=selectionnerMois.
+3. index.php vérifie l'accès et inclut c_etatFrais.php.
+4. le contrôleur récupère l'identité du visiteur en session.
+5. getLesMoisDisponibles() récupère les mois en base.
+6. v_listeMois.php construit le <select name="lstMois">.
+7. je valide le formulaire : le navigateur envoie lstMois en post à l'action
+   voirEtatFrais, toujours dans uc=etatFrais.
+8. le contrôleur récupère ce mois et appelle getLesFraisHorsForfait(),
+   getLesFraisForfait() et getLesInfosFicheFrais().
+9. il prépare les variables puis inclut v_etatFrais.php.
+
+parcours 2 : ajouter un hors forfait
+1. le formulaire de v_listeFraisHorsForfait.php envoie dateFrais, libelle et montant.
+2. c_gererFrais.php entre dans validerCreationFrais.
+3. il lit les valeurs, convertit la date et appelle les validations.
+4. en cas d'erreurs, il affiche v_erreurs.php.
+5. sinon, il appelle creeNouveauFraisHorsForfait().
+6. cette méthode exécute l'insert préparé.
+7. le contrôleur relit les frais et les vues affichent le résultat.
+
+je n'oublie pas les limites signalées dans [ETAT] : un parcours qui fonctionne
+avec de bonnes données ne prouve pas que tous les accès et cas d'erreur sont gérés.
+
+
+[PHP] les bases php utiles dans mon projet
+-----------------------------------------
+une variable commence par $ : $role, $pdo, $lesFrais.
+'role' est une chaîne de caractères. $role est une variable.
+$_SESSION['role'] lit la valeur associée à la clé 'role' dans le tableau de session.
+
+un tableau associatif contient des clés nommées :
+    $compte = ['id' => 'c0001', 'role' => 'comptable'];
+    $role = $compte['role'];
+
+une liste peut contenir plusieurs tableaux associatifs :
+    foreach ($lesFrais as $unFrais) {
+        // je traite une ligne à chaque tour
+    }
+
+pour comparer :
+    =    affecte une valeur ;
+    ===  compare la valeur et le type ;
+    !==  teste une différence de valeur ou de type ;
+    &&   signifie « et » ;
+    ||   signifie « ou » ;
+    !    signifie « non ».
+
+exemple :
+    if (($_SESSION['role'] ?? null) === 'comptable') {
+        echo 'Comptable';
+    }
+
+?? donne une valeur de remplacement si la clé est absente ou vaut null.
+cela évite un avertissement, mais cela ne rend pas un utilisateur autorisé.
+
+isset($x) vérifie que $x existe et n'est pas null.
+empty($x) considère notamment 0 et '0' comme vides : je fais attention si zéro
+est une valeur valide pour mon formulaire.
+
+le point . concatène du texte :
+    $nomComplet = $prenom . ' ' . $nom;
+
+$pdo->getLesMoisDisponibles($idVisiteur)
+    appelle une méthode sur l'objet $pdo.
+
+Utilitaires::ajouterErreur('Message')
+    appelle une méthode statique sur la classe Utilitaires.
+
+$this->connexion
+    désigne la connexion pdo stockée dans l'objet PdoGsb courant.
+
+PdoGsb::getPdoGsb()
+    fournit l'instance partagée de PdoGsb pendant la requête ; le constructeur est
+    privé. ce mécanisme ne signifie pas qu'un seul objet est partagé entre tous
+    les internautes ou toutes les requêtes du serveur.
+
+use Outils\Utilitaires;
+    permet d'utiliser le nom court Utilitaires dans ce fichier. ce n'est pas une
+    copie de la classe et cela ne crée pas une connexion à la base.
+
+paramètres et arguments :
+    connecter($id, $nom, $prenom, $role)
+    je dois garder le même ordre entre l'appel et la définition de la méthode.
+    passer $role ne suffit pas : la méthode doit le stocker si j'en ai besoin après.
+
+return renvoie une valeur à l'appelant. echo affiche du contenu.
+: void signifie que la méthode ne renvoie pas de valeur.
+: array signifie qu'elle doit retourner un tableau.
+: array|false permet un tableau ou false, par exemple quand fetch() ne trouve rien.
+
+include charge un fichier ; require signale une erreur bloquante si le fichier
+est introuvable. les variantes _once évitent de le charger plusieurs fois.
+
+une vue incluse depuis un contrôleur voit les variables définies dans la portée
+de l'include. un redirect démarre une nouvelle requête : ces variables locales
+ne sont pas conservées. $_SESSION sert justement aux données persistantes de session.
+
+php et html :
+    <?php echo 'bonjour'; ?>
+    <?= 'bonjour' ?>
+les deux affichent du texte. <?= est la forme courte de echo.
+dans un bloc <?php déjà ouvert, je n'ajoute pas une deuxième balise d'ouverture.
+je n'écris pas du php entre guillemets dans un echo en espérant qu'il s'exécute.
+
+break quitte un switch ou une boucle. continue passe au tour suivant d'une boucle.
+exit termine la requête php entière : je ne l'oublie pas après un diagnostic.
+
+
+[FORMULAIRE] get, post, name, validation et affichage
+--------------------------------------------------
+get est adapté à une lecture, une recherche ou un filtre partageable par url.
+post est adapté à une demande de modification. post seul n'empêche ni une
+falsification de formulaire ni une attaque csrf.
+
+dans un formulaire :
+    <input id="txtMotif" name="motif" type="text">
+id sert notamment au label, au css et au javascript.
+name est le nom envoyé au serveur. le php lit motif, pas txtMotif.
+
+le champ name="lesFrais[REP]" envoie une entrée REP dans le tableau lesFrais.
+c'est pour cela que le contrôleur utilise FILTER_FORCE_ARRAY.
+
+exemple de lecture d'une chaîne post :
+    $motif = filter_input(INPUT_POST, 'motif', FILTER_UNSAFE_RAW);
+    if (!is_string($motif) || trim($motif) === '') {
+        Utilitaires::ajouterErreur('Le motif doit être renseigné.');
+    }
+
+« lire », « valider » et « échapper » sont trois opérations différentes :
+- lire : récupérer ce qui a été envoyé ;
+- valider : vérifier le type, le format, la longueur et la règle métier ;
+- échapper : préparer une valeur pour sa sortie dans un contexte, par exemple html.
+
+FILTER_SANITIZE_FULL_SPECIAL_CHARS ne vérifie pas qu'un mois existe, qu'un montant
+est autorisé ou qu'une personne a le bon rôle. il transforme certains caractères.
+pour un nouveau traitement, je valide les données brutes puis j'échappe à l'affichage.
+je ne transforme pas les caractères d'un mot de passe avant password_verify().
+
+html dans une vue, exemple :
+    <?= htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') ?>
+
+cela protège l'affichage html. cela ne remplace ni une requête préparée ni le
+contrôle des droits. pour une url ou du javascript, je dois traiter le contexte
+approprié, pas supposer que htmlspecialchars règle tous les cas.
+
+dates :
+- un <input type="date"> envoie normalement aaaa-mm-jj ;
+- les fonctions du projet manipulent aussi jj/mm/aaaa ;
+- le mois d'une fiche est une chaîne aaaamm, par exemple '202612'.
+je valide le format avant de découper ou convertir une valeur absente/malformée.
+
+montants :
+je distingue null (absent), false (validation échouée) et 0 (nombre).
+je vérifie le signe, les limites prévues et les centimes selon la demande.
+je privilégie une colonne décimale adaptée aux montants et je ne lie pas un prix
+avec PDO::PARAM_INT. je fixe le traitement de la virgule décimale explicitement.
+
+un bouton type="reset" remet les champs à leur valeur initiale dans le formulaire.
+il n'efface aucune ligne dans la base.
+
+
+[PDO] requêtes préparées, paramètres et résultats
+------------------------------------------------
+pdo est l'interface php utilisée pour accéder à la base. PdoGsb est ma classe
+qui l'utilise ; ce n'est pas le nom d'une table.
+
+les étapes d'une lecture :
+1. prepare() prépare la requête avec ses paramètres ;
+2. bindValue()/bindParam() ou execute([...]) fournit les valeurs ;
+3. execute() exécute la requête ;
+4. fetch() ou fetchAll() récupère les lignes.
+
+exemple pédagogique, à placer dans une méthode de PdoGsb :
+    $requete = $this->connexion->prepare(
+        'SELECT id, login, role FROM utilisateur WHERE login = :login'
+    );
+    $requete->execute([':login' => $login]);
+    return $requete->fetch(PDO::FETCH_ASSOC);
+
+:login est un emplacement pour une valeur. je ne mets pas de guillemets autour
+du paramètre dans le sql et je ne concatène pas le login dans la requête.
+
+bindParam() lie une variable par référence ; bindValue() lie une valeur.
+execute([...]) est une autre façon simple de fournir les paramètres.
+je choisis une façon cohérente au lieu de lier le même paramètre plusieurs fois.
+
+fetch(PDO::FETCH_ASSOC) : une ligne sous forme de tableau, ou false si absente.
+fetchAll(PDO::FETCH_ASSOC) : une liste de lignes, ou [] si aucune ligne.
+execute() ne me renvoie pas les données du SELECT : je dois encore les lire.
+
+AS change le nom de la colonne dans le résultat, pas le schéma de la table :
+    SELECT fichefrais.idetat AS idEtat ...
+donne une clé $ligne['idEtat']. la casse et l'orthographe de cette clé comptent.
+
+une requête préparée sécurise les valeurs. je ne peux pas utiliser :colonne pour
+choisir librement un nom de colonne ou ASC/DESC : pour un tri dynamique, je fais
+une liste blanche de noms/directions autorisés côté serveur.
+
+pour un UPDATE ou DELETE, je vérifie le WHERE avant execute(). sans WHERE, je peux
+modifier toutes les lignes. pour une fiche, j'utilise le couple visiteur/mois.
+
+rowCount() ne remplace pas fetch() pour compter les résultats d'un SELECT.
+après un UPDATE, zéro ligne affectée peut aussi signifier que la valeur était déjà
+identique : je ne conclus pas automatiquement que l'utilisateur n'avait pas le droit.
+
+
+[METHODES] les méthodes existantes dans PdoGsb
+--------------------------------------------
+getInfosVisiteur($login)
+    malgré son nom historique, lit utilisateur : id, nom, prenom, mdp, email, role.
+    retourne un tableau ou false. la signature attend un login, pas un mot de passe.
+
+getMdpUtilisateur($login)
+    lit le hash du mot de passe. le code actuel fait une seconde lecture alors que
+    getInfosVisiteur() renvoie déjà mdp. je dois gérer le cas sans résultat.
+
+setCodeA2f($id, $code) / getCodeVisiteur($id)
+    écrivent/lisent utilisateur.codea2f. ici l'id attendu est celui du compte.
+
+getLesMoisDisponibles($idVisiteur)
+    retourne une liste triée de tableaux : mois, numAnnee, numMois.
+
+getLesInfosFicheFrais($idVisiteur, $mois)
+    retourne idEtat, dateModif, nbJustificatifs, montantValide et libEtat.
+    à adapter pour gérer proprement une fiche absente.
+
+getLesFraisForfait($idVisiteur, $mois)
+    retourne idfrais, libelle, quantite. ne renvoie pas actuellement le tarif unitaire.
+
+getLesFraisHorsForfait($idVisiteur, $mois)
+    lit les lignes hors forfait et convertit leur date au format français.
+
+getNbjustificatifs($idVisiteur, $mois)
+    lit le nombre de justificatifs.
+
+majFraisForfait($idVisiteur, $mois, $lesFrais)
+    met à jour les quantités des catégories transmises.
+
+majNbJustificatifs($idVisiteur, $mois, $nbJustificatifs)
+    met à jour le nombre de justificatifs.
+
+estPremierFraisMois($idVisiteur, $mois)
+    vérifie si la fiche n'existe pas encore pour ce couple.
+
+dernierMoisSaisi($idVisiteur)
+    cherche le mois maximum ; prévoir le cas sans fiche.
+
+creeNouvellesLignesFrais($idVisiteur, $mois)
+    traite la dernière fiche si nécessaire, crée la nouvelle fiche en CR et crée
+    ses lignes forfaitisées à zéro. je relis ses effets avant de la réutiliser
+    pour un report : elle ne fait pas uniquement un INSERT isolé.
+
+creeNouveauFraisHorsForfait($idVisiteur, $mois, $libelle, $date, $montant)
+    insère une ligne hors forfait ; la date attendue par cette méthode est française.
+
+supprimerFraisHorsForfait($idFrais)
+    supprime la ligne. ce n'est pas une méthode de refus comptable.
+
+majEtatFicheFrais($idVisiteur, $mois, $etat)
+    modifie l'état et datemodif. ne vérifie pas à elle seule une transition métier
+    et ne recalcule pas montantvalide.
+
+getLesIdFrais()
+    lit les catégories de forfait pour créer les lignes initiales.
+
+
+[BDD] les tables, les identifiants et les relations
+-------------------------------------------------
+utilisateur
+    le compte de connexion : id, nom, prenom, login, mdp, role, email, codea2f.
+    ces colonnes sont décrites dans script/modif_bdd.txt et utilisées par le code.
+
+visiteur
+    le profil métier du visiteur : id et ses informations professionnelles.
+    idUtilisateur relie ce profil à utilisateur.id.
+    les anciennes colonnes communes ne sont pas supprimées par le script actuel :
+    leur présence éventuelle ne signifie pas qu'il faut entretenir deux comptes.
+
+fichefrais
+    une fiche d'un visiteur pour un mois ; montantvalide, nbjustificatifs,
+    datemodif et idetat. identification par idvisiteur + mois.
+
+lignefraisforfait
+    les quantités par catégorie sur une fiche :
+    idvisiteur + mois + idfraisforfait ; quantite.
+
+fraisforfait
+    le référentiel des catégories : id, libelle, montant unitaire.
+
+lignefraishorsforfait
+    une dépense détaillée : id, idvisiteur, mois, libelle, date, montant.
+
+etat
+    le référentiel des états : id et libelle.
+
+je vérifie le schéma réel si un nom ou un type ne correspond pas :
+    SELECT DATABASE();
+    SHOW TABLES;
+    SHOW CREATE TABLE utilisateur;
+    SHOW CREATE TABLE visiteur;
+    SHOW CREATE TABLE fichefrais;
+    SELECT id, libelle FROM etat;
+
+PRIMARY KEY : identifie une ligne sans ambiguïté ; elle est unique et non nulle.
+FOREIGN KEY : impose l'existence de la valeur référencée dans la table parent.
+NOT NULL : interdit une valeur sql null, mais pas forcément une chaîne vide.
+UNIQUE : interdit les doublons selon les règles de comparaison de la base.
+
+une clé composée porte sur plusieurs colonnes ensemble. le mois '202612' peut
+se répéter, l'idvisiteur peut se répéter, mais pas le même couple dans fichefrais.
+
+pour visiteur.idUtilisateur, NOT NULL + UNIQUE + FOREIGN KEY signifient :
+- chaque profil visiteur a un compte existant ;
+- deux profils visiteurs ne partagent pas le même compte ;
+- un compte peut exister sans profil visiteur, par exemple un comptable.
+
+la clé étrangère ne vérifie pas à elle seule que le rôle du compte vaut visiteur.
+je dois gérer cette cohérence dans le traitement de création/modification des profils.
+
+
+[MIGRATION] pourquoi utilisateur et visiteur sont séparés
+-------------------------------------------------------
+je sépare les informations de connexion communes et les données propres au métier.
+un comptable a un compte utilisateur mais n'a pas besoin d'une ligne visiteur.
+
+visiteur.id et visiteur.idUtilisateur ont actuellement des valeurs identiques après
+la copie, car j'ai conservé les ids puis exécuté idUtilisateur = id.
+ils n'ont pourtant pas le même rôle :
+- visiteur.id identifie le profil auquel appartiennent les fiches ;
+- visiteur.idUtilisateur pointe vers le compte qui se connecte.
+
+exemple fictif possible avec ce modèle :
+    utilisateur.id = 'u0001'
+    visiteur.id = 'v0001'
+    visiteur.idUtilisateur = 'u0001'
+les fiches de cette personne utilisent 'v0001', pas 'u0001'.
+
+conséquence pour ma session actuelle : le nom idVisiteur est trompeur, puisque
+connecter() reçoit utilisateur.id. je dois faire correspondre le compte au profil
+visiteur avant d'utiliser l'id pour les fiches. je ne remplace pas tous les mots
+« visiteur » par « utilisateur » dans le projet : les fiches restent celles des visiteurs.
+
+exemple de lecture de la correspondance, avec un paramètre lié dans pdo :
+    SELECT u.id AS idUtilisateur, v.id AS idVisiteur, u.role
+    FROM utilisateur u
+    LEFT JOIN visiteur v ON v.idUtilisateur = u.id
+    WHERE u.login = :login;
+
+le LEFT JOIN conserve aussi un compte comptable sans ligne visiteur.
+dans ce résultat, idVisiteur vaut alors null, ce qui est normal pour ce profil.
+
+pour migrer des données, je procède dans cet ordre :
+1. je sauvegarde et je travaille sur une base de test ;
+2. je crée la nouvelle structure ;
+3. je copie les données sans modifier les hashes existants ;
+4. je vérifie les correspondances et les doublons ;
+5. j'ajoute les contraintes compatibles avec les données ;
+6. j'adapte le php et je teste les anciens comptes ;
+7. je ne supprime les anciennes colonnes qu'après vérification de leurs usages.
+
+script/modif_bdd.txt décrit une migration, pas un script à relancer à chaque
+connexion. CREATE TABLE/ADD COLUMN peuvent échouer si je les rejoue.
+il suppose aussi que visiteur.email et visiteur.codea2f existent déjà.
+
+pour un nouveau compte, je génère son hash avec password_hash(), puis je l'insère
+avec son rôle et son adresse email réelle de test. je ne fabrique pas une adresse
+en concaténant le login si cette boîte n'existe pas.
+
+
+[SESSION] connexion, rôle, session et a2f
+---------------------------------------
+session_start() permet de retrouver ou de démarrer la session. le navigateur
+conserve généralement un identifiant de session ; les valeurs de $_SESSION sont
+gérées côté serveur. une variable locale $role ne suffit pas entre deux requêtes.
+
+trajet du rôle :
+utilisateur.role est sélectionné par le modèle, récupéré par c_connexion.php,
+passé à Utilitaires::connecter(), puis enregistré dans $_SESSION['role'].
+les contrôleurs et la sidebar peuvent ensuite le lire.
+
+trajet de connexion actuellement codé :
+1. le formulaire poste login et mdp à valideConnexion ;
+2. le contrôleur récupère le compte ;
+3. password_verify() compare le mot de passe reçu au hash stocké ;
+4. connecter() met l'id, le nom, le prénom et le rôle en session ;
+5. un code de quatre chiffres est généré, enregistré et envoyé par mail ;
+6. le formulaire poste le code à valideA2fConnexion ;
+7. le code est comparé à celui de la base ;
+8. connecterA2f() enregistre la validation en session ;
+9. une redirection vers index.php mène au bon accueil.
+
+estConnecte() vérifie actuellement la présence de idVisiteur ET codeA2f.
+le fait d'avoir déjà le rôle dans la session avant le code ne suffit donc pas :
+pour protéger une page, je vérifie aussi la connexion complète.
+
+points à comprendre sur les mots de passe :
+- un hash n'est pas un chiffrement réversible ;
+- password_hash() produit le hash à stocker ;
+- password_verify() vérifie un mot de passe sans le déchiffrer ;
+- je ne compare pas deux nouveaux hashes avec === : le sel les rend différents ;
+- password_get_info() reconnaît certains formats, dont argon2id et bcrypt ;
+- le script actuel saute les valeurs reconnues comme des hashes ;
+- 'unknown' ne prouve pas que la valeur est en clair : un autre ancien format
+  de hash peut ne pas être reconnu. je connais les données avant une migration ;
+- la tâche du sujet cite des algorithmes sha ; mon choix argon2id doit être
+  expliqué comme un algorithme conçu pour les mots de passe, avec un coût de calcul.
+
+pour renforcer l'a2f, je prévois :
+- une génération adaptée à un secret, par exemple random_int() ;
+- une expiration et un compteur d'essais vérifiés côté serveur ;
+- un code utilisable une seule fois ;
+- la suppression de l'ancienne validation quand une nouvelle connexion commence ;
+- un contrôle de la session en attente avant de vérifier un code ;
+- la gestion d'un échec d'envoi, sans prétendre qu'un mail accepté est forcément reçu ;
+- le renouvellement de l'identifiant de session après l'authentification réussie.
+
+ces renforcements sont à réaliser/vérifier ; je ne les présente pas comme acquis.
+je ne stocke pas le mot de passe en clair dans $_SESSION et je ne l'affiche pas
+dans var_dump(), un journal ou un message d'erreur.
+
+
+[DROITS] accès, propriété des données et sécurité
+------------------------------------------------
+authentification : qui est connecté ?
+autorisation : a-t-il le droit de faire cette action sur cette donnée ?
+
+masquer un lien dans la sidebar est seulement une adaptation de l'interface.
+quelqu'un peut écrire l'url lui-même ou envoyer un formulaire modifié.
+
+avant une écriture, je vérifie :
+1. la connexion complète ;
+2. le rôle autorisé ;
+3. l'existence de la fiche ou de la ligne ;
+4. sa propriété pour un visiteur ;
+5. l'état métier qui autorise encore l'action ;
+6. la validité des nouvelles valeurs ;
+7. le jeton csrf pour un formulaire qui modifie les données.
+
+un champ caché ne protège rien : sa valeur peut être changée côté client.
+pour un visiteur, je déduis son identité de la session et de sa relation au profil.
+pour un comptable, je valide l'id du visiteur sélectionné et les règles de l'action.
+
+exemple de contrainte de propriété dans une requête :
+    ... WHERE id = :idFrais AND idvisiteur = :idVisiteur AND mois = :mois
+cela restreint la ligne ciblée. je vérifie aussi que la fiche est encore modifiable.
+
+csrf : je crée un jeton imprévisible associé à la session, je le place dans le
+formulaire et je le compare côté serveur avant l'écriture. ce mécanisme n'est pas
+encore montré comme implémenté dans la version actuelle.
+
+je distingue :
+- injection sql : paramètres préparés pour les valeurs ;
+- xss : validation utile et échappement à l'affichage ;
+- accès à la fiche d'un autre : contrôle de propriété ;
+- csrf : jeton sur les demandes de modification ;
+- transport : https au déploiement, indépendant du hachage en base.
+
+
+[METIER] fiche de frais, refus, report et paiement
+-------------------------------------------------
+cycle métier du sujet :
+créée / saisie en cours, puis clôturée, puis validée, puis mise en paiement,
+puis remboursée.
+
+le code actuel utilise CR pour la saisie en cours et CL pour la clôture.
+je consulte la table etat pour les autres codes au lieu de les inventer :
+    SELECT id, libelle FROM etat;
+
+le visiteur ne doit plus modifier une fiche clôturée. le comptable ne doit pas
+passer directement d'une fiche en saisie à une fiche remboursée.
+majEtatFicheFrais() ne contrôle pas ces règles à ma place.
+
+forfait : montant retenu = quantité multipliée par le tarif applicable.
+hors forfait : montant propre à la ligne, retenu seulement si accepté.
+total validé = somme des forfaits retenus + somme des hors forfait acceptés.
+je distingue le total calculé et montantvalide enregistré lors de la validation.
+
+refus comptable :
+- je conserve la ligne ;
+- je préfixe son libellé par « REFUSE : » selon le cas d'utilisation ;
+- je l'exclus du total remboursable ;
+- je tronque la fin du libellé si la capacité réelle de la colonne est dépassée ;
+- j'évite de rajouter le préfixe à chaque clic.
+
+la partie descriptive du premier pdf évoque une suppression, mais le cas détaillé
+et la tâche 4 précisent la conservation. je retiens cette règle explicite pour
+le refus. la suppression d'une saisie par le visiteur est une autre action.
+
+report :
+- je calcule le mois suivant celui de la fiche traitée, pas juste le mois du jour ;
+- je conserve la dépense et je change son rattachement à la fiche de destination ;
+- si nécessaire, je crée la fiche destination en saisie avec les forfaits à zéro ;
+- je vérifie que la destination peut recevoir la ligne selon les règles retenues ;
+- je traite la création et le déplacement ensemble pour éviter un état partiel.
+
+je n'ajoute pas 1 à '202612' : cela donnerait 202613.
+exemple de calcul après validation du format aaaamm :
+    $date = DateTimeImmutable::createFromFormat('!Ym', $mois);
+    $moisSuivant = $date->modify('+1 month')->format('Ym');
+en code complet, je vérifie la réussite de la conversion et l'égalité du format
+retourné avec le mois initial pour refuser une date normalisée incorrecte.
+
+justificatifs : je valide un entier dans les limites prévues par le sujet.
+validation/paiement : je vérifie l'état de départ et j'enregistre la date de l'action.
+
+pdf et réutilisation :
+je prévois une référence au document de la fiche, un stockage maîtrisé et un accès
+contrôlé. un nom de fichier difficile à deviner ne remplace pas les droits.
+je définis quand la fiche est suffisamment définitive pour produire son pdf.
+si elle peut encore changer, je clarifie comment éviter un pdf périmé tout en
+respectant la consigne de génération unique : je ne régénère pas à chaque clic.
+
+barème kilométrique : je pars du document ETAT-FRAIS.docx demandé par le sujet.
+je n'invente pas les montants ou les catégories de puissance. je réfléchis aussi
+au tarif applicable à une ancienne fiche si le barème est modifié plus tard.
+
+
+[SQL] jointures, agrégats, dates et transactions
+----------------------------------------------
+INNER JOIN garde les lignes qui ont une correspondance dans les deux tables.
+LEFT JOIN garde toutes les lignes de gauche, même sans correspondance à droite.
+dans ce cas, les colonnes de droite sont null.
+
+diagnostic de migration :
+    SELECT v.id, v.idUtilisateur, u.login, u.role
+    FROM visiteur v
+    LEFT JOIN utilisateur u ON u.id = v.idUtilisateur;
+
+si je veux uniquement les profils sans compte associé, j'ajoute :
+    WHERE u.id IS NULL
+je n'écris pas = NULL.
+
+pour retrouver la fiche d'un visiteur et ses lignes :
+je joins sur idvisiteur ET mois. joindre uniquement sur le mois mélange les
+visiteurs ; joindre uniquement sur le visiteur mélange ses mois.
+
+COUNT(*) compte des lignes. SUM(montant) additionne des montants.
+COALESCE(SUM(montant), 0) renvoie zéro si la somme est null.
+GROUP BY regroupe les lignes ; WHERE filtre avant le regroupement ; HAVING filtre
+le résultat agrégé. ORDER BY trie le résultat.
+
+piège des totaux : une fiche avec 4 lignes forfait et 3 lignes hors forfait peut
+produire 12 lignes si je joins naïvement les deux listes. les sommes sont alors
+multipliées. je calcule les deux totaux séparément, ou dans deux sous-requêtes
+agrégées avant de les joindre à la fiche.
+
+exemple d'entraînement pour compter les fiches de chaque état, même sans fiche :
+    SELECT e.id, e.libelle, COUNT(f.idvisiteur) AS nombre
+    FROM etat e
+    LEFT JOIN fichefrais f ON f.idetat = e.id
+    GROUP BY e.id, e.libelle
+    ORDER BY e.id;
+
+je compte f.idvisiteur, pas COUNT(*), pour obtenir 0 sur un état sans fiche.
+si j'ajoute un filtre sur les fiches dans WHERE, je vérifie que je ne supprime pas
+involontairement les états sans correspondance du LEFT JOIN.
+
+une transaction permet de valider plusieurs écritures ensemble :
+    $this->connexion->beginTransaction();
+    try {
+        // je fais ici les écritures liées à la même opération
+        $this->connexion->commit();
+    } catch (\Throwable $erreur) {
+        if ($this->connexion->inTransaction()) {
+            $this->connexion->rollBack();
+        }
+        throw $erreur;
+    }
+
+c'est un squelette, pas l'implémentation du report. je traite aussi les doublons
+et les accès concurrents avec les contraintes/conditions adaptées. une transaction
+ne remplace pas les contrôles métier. je ne compte pas sur un rollback pour annuler
+une migration CREATE TABLE/ALTER TABLE dans mysql/mariadb : le ddl peut valider
+implicitement une transaction.
+
+
+[INTERFACE] bootstrap, sidebar et page comptable
+-----------------------------------------------
+bootstrap donne des classes de présentation. il ne vérifie pas les droits, ne
+charge pas les données et ne choisit pas le rôle de l'utilisateur.
+
+classes présentes utiles :
+card / card-header / card-body : une carte et ses parties ;
+row / col-lg-* : disposition en grille ;
+d-flex / flex-column : alignement flexible, éventuellement en colonne ;
+mb-* / mt-* / p-* : marges et espacements ;
+table-responsive : conteneur pour un tableau large ;
+form-control / form-select : champs et listes ;
+nav-link active : lien actif du menu.
+
+« visiteur » écrit dans du html restera « visiteur », même si la session contient
+comptable. je dois utiliser une condition ou charger une vue différente.
+
+pour la partie comptable, je garde l'accueil séparé et je construis les futures
+pages de validation/paiement. la maquette du sujet prévoit une dominante orange.
+je ne change pas les règles métier pour les adapter à un bouton déjà dessiné.
+
+si un composant interactif bootstrap ne répond pas, je vérifie ses attributs et
+la présence du javascript bootstrap nécessaire, pas seulement du fichier css.
+
+
+[EVOLUTION] ma méthode pour ajouter une fonctionnalité
+-----------------------------------------------------
+1. je reformule la demande en une phrase observable.
+   exemple : « le comptable peut filtrer la liste sur un état et voir un message
+   si aucune fiche ne correspond ».
+
+2. je relève l'acteur, les données d'entrée, le résultat et les interdictions.
+   je demande une précision si le sujet ne définit pas une règle nécessaire.
+
+3. je cherche une fonctionnalité proche dans le projet.
+   un select ressemble à v_listeMois.php ; une lecture préparée à PdoGsb ;
+   un accès comptable à c_accueilComptable.php.
+
+4. je décide si la base doit réellement changer.
+   un filtre n'a pas forcément besoin d'une nouvelle table ou d'une colonne.
+   si elle change, je prépare une migration et je préserve les anciennes données.
+
+5. je définis la méthode du modèle.
+   je note ses paramètres, son résultat et le comportement si aucune ligne n'existe.
+
+6. je prépare le contrôleur.
+   connexion et rôle, lecture/validation, appel du modèle, erreurs, choix de la vue.
+
+7. je prépare la vue et le formulaire.
+   name corrects, action correcte, valeurs conservées et affichage échappé.
+
+8. j'ajoute le case dans index.php si je crée une nouvelle rubrique.
+   j'ajoute ensuite le lien dans le menu du rôle concerné.
+
+9. je teste le cas normal, le cas vide, l'entrée incorrecte et l'accès interdit.
+   pour une écriture, je vérifie le résultat en base et les données non concernées.
+
+10. je retire le debug, je regarde mon diff et je fais un commit ciblé.
+    je note les tests exécutés et les limites dans ce fichier.
+
+je ne recopie pas un contrôleur complet sans lire ses effets : un ancien contrôleur
+peut utiliser le mois courant, supprimer une ligne ou charger une vue inadaptée.
+
+
+[EXEMPLE] entraînement complet : filtrer les fiches par état
+-----------------------------------------------------------
+statut : exemple pédagogique, non installé dans le code de l'application.
+objectif : une liste de consultation réservée au comptable avec un filtre d'état.
+ce filtre ne réalise ni la validation ni le paiement obligatoire du sujet.
+je ne modifie pas la base et je lis les états existants plutôt que d'inventer leurs ids.
+
+fichiers proposés pour cet exercice :
+- deux nouvelles méthodes dans src/Modeles/PdoGsb.php ;
+- src/Controleurs/c_listeFichesComptable.php ;
+- src/Vues/v_listeFichesComptable.php ;
+- un case dans public/index.php ;
+- un lien réservé au comptable dans la sidebar.
+
+étape a : le modèle
+je place ces méthodes à l'intérieur de la classe PdoGsb, avant son accolade finale.
+
+--- début exemple modèle ---
+public function getLesEtats(): array
+{
+    $requete = $this->connexion->prepare(
+        'SELECT id, libelle FROM etat ORDER BY libelle'
+    );
+    $requete->execute();
+    return $requete->fetchAll(PDO::FETCH_ASSOC);
+}
+
+public function getLesFichesParEtat(?string $etat): array
+{
+    $sql = 'SELECT f.idvisiteur AS idVisiteur, f.mois, '
+        . 'f.idetat AS idEtat, e.libelle AS libEtat '
+        . 'FROM fichefrais f INNER JOIN etat e ON e.id = f.idetat ';
+    $parametres = [];
+
+    if ($etat !== null) {
+        // je filtre seulement si un état a été choisi
+        $sql .= 'WHERE f.idetat = :etat ';
+        $parametres[':etat'] = $etat;
+    }
+
+    $sql .= 'ORDER BY f.mois DESC, f.idvisiteur';
+    $requete = $this->connexion->prepare($sql);
+    $requete->execute($parametres);
+    return $requete->fetchAll(PDO::FETCH_ASSOC);
+}
+--- fin exemple modèle ---
+
+?string signifie chaîne ou null. ici null veut dire « tous les états ».
+le modèle ne fait aucun echo et retourne une liste, même si elle est vide.
+
+étape b : le contrôleur
+je crée le fichier proposé ; je conserve les conventions d'entête du projet.
+
+--- début exemple contrôleur ---
+<?php
+
+use Outils\Utilitaires;
+
+if (!$estConnecte || ($_SESSION['role'] ?? null) !== 'comptable') {
+    http_response_code(403);
+    Utilitaires::ajouterErreur('Cette page est réservée aux comptables.');
+    include PATH_VIEWS . 'v_erreurs.php';
+    return;
+}
+
+$lesEtats = $pdo->getLesEtats();
+$etatChoisi = filter_input(INPUT_GET, 'etat', FILTER_UNSAFE_RAW);
+if ($etatChoisi === null) {
+    $etatChoisi = '';
+}
+
+// je vérifie que l'état reçu existe vraiment dans la liste
+$idsEtats = array_column($lesEtats, 'id');
+if (!is_string($etatChoisi)
+    || ($etatChoisi !== '' && !in_array($etatChoisi, $idsEtats, true))) {
+    http_response_code(400);
+    Utilitaires::ajouterErreur('État invalide.');
+    include PATH_VIEWS . 'v_erreurs.php';
+    return;
+}
+
+$lesFiches = $pdo->getLesFichesParEtat($etatChoisi === '' ? null : $etatChoisi);
+include PATH_VIEWS . 'v_listeFichesComptable.php';
+--- fin exemple contrôleur ---
+
+return arrête ce fichier inclus et rend la main à index.php, qui peut afficher
+le pied de page. le filtre n'est pas accepté uniquement parce qu'il venait d'un
+select : je le vérifie aussi côté serveur.
+
+étape c : la vue
+
+--- début exemple vue ---
+<h2>Fiches de frais</h2>
+<form action="index.php" method="get" class="mb-3">
+    <input type="hidden" name="uc" value="listeFichesComptable">
+    <label for="etat" class="form-label">État</label>
+    <select name="etat" id="etat" class="form-select">
+        <option value="">Tous les états</option>
+        <?php foreach ($lesEtats as $unEtat) { ?>
+            <option value="<?= htmlspecialchars($unEtat['id'], ENT_QUOTES, 'UTF-8') ?>"
+                <?= $etatChoisi === $unEtat['id'] ? 'selected' : '' ?>>
+                <?= htmlspecialchars($unEtat['libelle'], ENT_QUOTES, 'UTF-8') ?>
+            </option>
+        <?php } ?>
+    </select>
+    <button class="btn btn-primary mt-2" type="submit">Filtrer</button>
+</form>
+
+<?php if ($lesFiches === []) { ?>
+    <p>Aucune fiche ne correspond à ce filtre.</p>
+<?php } else { ?>
+    <div class="table-responsive">
+        <table class="table">
+            <thead><tr><th>Visiteur</th><th>Mois</th><th>État</th></tr></thead>
+            <tbody>
+                <?php foreach ($lesFiches as $uneFiche) { ?>
+                    <tr>
+                        <td><?= htmlspecialchars($uneFiche['idVisiteur'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars($uneFiche['mois'], ENT_QUOTES, 'UTF-8') ?></td>
+                        <td><?= htmlspecialchars($uneFiche['libEtat'], ENT_QUOTES, 'UTF-8') ?></td>
+                    </tr>
+                <?php } ?>
+            </tbody>
+        </table>
+    </div>
+<?php } ?>
+--- fin exemple vue ---
+
+étape d : le routage, dans le switch ($uc) de public/index.php
+
+--- début exemple route ---
+case 'listeFichesComptable':
+    include PATH_CTRLS . 'c_listeFichesComptable.php';
+    break;
+--- fin exemple route ---
+
+étape e : le lien, dans la liste du menu et seulement pour le comptable
+
+--- début exemple lien ---
+<?php if (($_SESSION['role'] ?? null) === 'comptable') { ?>
+    <li class="nav-item">
+        <a class="nav-link" href="index.php?uc=listeFichesComptable">Lister les fiches</a>
+    </li>
+<?php } ?>
+--- fin exemple lien ---
+
+je pourrai ensuite ajouter l'état actif et adapter le style au thème comptable.
+le lien ne remplace pas le contrôle au début du contrôleur.
+
+tests attendus de cet exercice, à exécuter sur ma base de test :
+- sans filtre : toutes les fiches autorisées au comptable sont listées ;
+- avec CL : seules les fiches dont idetat vaut CL sont listées ;
+- avec un état existant sans fiche : message « aucune fiche » ;
+- avec un code d'état inexistant : erreur 400 et aucune liste ;
+- avec un visiteur utilisant l'url directe : erreur 403 ;
+- sans connexion : le routage actuel renvoie vers la connexion ;
+- en revenant sur la page filtrée : le bon choix reste sélectionné ;
+- aucune ligne de la base n'est modifiée par ce filtre.
+
+je sais expliquer le lien entre les morceaux : name="etat" devient l'entrée get,
+le contrôleur la valide, le modèle lie :etat, et la vue affiche $lesFiches.
+je peux appliquer ce trajet à d'autres filtres sans copier le code à l'aveugle.
+
+
+[EXAMEN] des évolutions possibles pour m'entraîner
+------------------------------------------------
+ce sont des exemples plausibles d'exercices, pas des prédictions sur le sujet du
+jury. ils sont préparés maintenant et seront adaptés au projet final. je n'ajoute
+aucune de ces fonctionnalités sans demande : je respecte d'abord le cahier des charges.
+
+[EX01] ajouter une remarque du comptable à la fiche
+demande possible : le comptable enregistre une remarque visible lors de la consultation.
+je précise : texte libre ou motif obligatoire ? modifiable dans quels états ?
+où intervenir : migration fichefrais, méthode pdo, contrôleur comptable, formulaire,
+getLesInfosFicheFrais() et vue de consultation pour la lecture.
+je cible la fiche avec idvisiteur ET mois et j'échappe la remarque à l'affichage.
+tests : ancienne fiche sans remarque, texte trop long, accents, texte ressemblant
+à du html, visiteur tentant une modification, mauvaise fiche ciblée.
+à expliquer : pourquoi un champ en base, pourquoi validation côté serveur.
+
+[EX02] ajouter un motif de refus
+demande possible : enregistrer la raison du refus et l'afficher au visiteur.
+c'est une évolution du besoin : le sujet initial ne demande pas de conserver le motif.
+où intervenir : lignefraishorsforfait, traitement du refus, vues comptable et visiteur.
+je conserve aussi le comportement obligatoire : ligne gardée et exclue du total.
+tests : motif vide, ancienne ligne refusée sans motif, refus répété, fiche non modifiable.
+à expliquer : différence entre le statut/refus et le texte du motif.
+
+[EX03] ajouter une synthèse annuelle des remboursements
+demande possible : afficher les totaux par mois et le total annuel d'un visiteur.
+je précise si on parle de montants déclarés, validés ou effectivement remboursés.
+où intervenir : nouvelle méthode agrégée, contrôleur de consultation, tableau/vue.
+je filtre avec l'identité du visiteur connecté et l'année validée ; je lis les codes
+d'état réels. je ne multiplie pas les montants avec des jointures de lignes.
+tests : année vide, changement d'année, plusieurs fiches, états exclus, accès à un autre compte.
+à expliquer : SUM, GROUP BY, zéro résultat et rôle du WHERE.
+
+[EX04] ajouter un tri et une pagination à la liste comptable
+demande possible : trier par mois ou montant et afficher un nombre limité de fiches.
+où intervenir : paramètres de lecture, méthode pdo, liens et tableau.
+je prévois un ordre stable, une liste blanche des colonnes et un numéro de page valide.
+je conserve les filtres dans les liens ; je ne charge pas toutes les fiches pour
+les découper uniquement dans le html.
+tests : première/dernière page, liste vide, page négative, tri non autorisé, égalités de tri.
+à expliquer : LIMIT/OFFSET, tri autorisé, pagination des résultats filtrés.
+
+[EX05] exporter une sélection en csv
+demande possible : le comptable exporte la liste filtrée pour un tableur.
+où intervenir : route de téléchargement, contrôle comptable, lecture pdo, sortie csv.
+je réutilise les filtres et les droits de la liste. je n'ajoute pas l'entête html
+au fichier téléchargé : le routage doit traiter cet export avant le rendu ou
+supprimer proprement le tampon de rendu. je termine la réponse après l'export.
+je traite les cellules utilisateur pouvant être interprétées comme formules par
+un tableur, et je choisis explicitement le séparateur et l'encodage.
+tests : accents, séparateur dans un libellé, aucune ligne, contenu sans html, accès refusé.
+à expliquer : différence entre afficher une vue et envoyer un fichier.
+
+[EX06] historiser les changements d'état
+demande possible : savoir quel comptable a validé ou mis en paiement une fiche.
+où intervenir : nouvelle table d'historique, méthode de changement d'état, vue de suivi.
+je stocke la fiche concernée, l'ancien état, le nouveau, la date et le compte acteur.
+je prends l'acteur dans la session, jamais dans un champ libre du formulaire.
+je mets à jour la fiche et l'historique dans une même transaction.
+tests : un changement accepté, un changement interdit, double clic, échec d'une écriture.
+à expliquer : différence entre datemodif (dernière date) et un historique complet.
+
+[EX07] modifier l'adresse email du compte
+demande possible : permettre une modification avec confirmation avant d'utiliser
+la nouvelle adresse pour l'a2f.
+où intervenir : utilisateur, formulaire, contrôleur du compte, validation et envoi.
+je définis comment prouver que le demandeur est bien le titulaire et qu'il possède
+la nouvelle boîte ; je ne remplace pas immédiatement le seul moyen de vérification.
+tests : email invalide, confirmation absente/expirée, changement non autorisé,
+ancienne adresse conservée jusqu'à validation, reconnexion après modification.
+à expliquer : conséquence de ce champ sur l'authentification, pas seulement sur l'affichage.
+
+[EX08] ajouter un tableau de bord comptable
+demande possible : afficher le nombre de fiches par état et les montants à traiter.
+où intervenir : requêtes d'agrégation et v_accueilComptable.php via son contrôleur.
+je précise la période et les états inclus. je calcule dans le modèle, pas dans
+des requêtes cachées dans la vue.
+tests : état sans fiche, mois sans activité, total connu à la main, visibilité comptable.
+à expliquer : LEFT JOIN, COUNT d'une colonne de droite, cohérence du total.
+
+[EX09] joindre un justificatif numérique à une dépense
+demande possible : charger puis consulter un document lié à un hors forfait.
+où intervenir : formulaire multipart, contrôleur, stockage et référence en base.
+je vérifie la propriété de la ligne, la taille et le type réel du fichier ; je
+génère son nom et je le stocke hors du répertoire public. la consultation passe
+par une route qui vérifie les droits. je n'utilise pas le nom fourni comme chemin.
+tests : fichier trop gros, format non autorisé, faux type, erreur d'envoi, accès
+au document d'un autre visiteur, absence de fichier.
+à expliquer : pourquoi cacher le lien ou utiliser un nom aléatoire ne suffit pas.
+
+pour chaque exercice, je commence par le comportement attendu et les tests.
+je ne décide pas automatiquement qu'il faut une nouvelle table, un trigger,
+une nouvelle classe ou une bibliothèque.
+
+
+[DEBUG] les erreurs fréquentes et comment les isoler
+--------------------------------------------------
+« page non trouvée » affichée par l'application :
+    je vérifie uc dans l'url et le case dans index.php. ce n'est pas forcément
+    une erreur 404 du serveur web.
+
+erreur 404 du serveur :
+    je vérifie le serveur démarré, le dossier public et l'url appelée.
+
+le compte comptable voit le texte « visiteur » :
+    je vérifie d'abord $_SESSION['role'], puis la vue chargée. un texte écrit en
+    dur dans le html ne change pas tout seul.
+
+diagnostic temporaire du rôle :
+    var_dump($_SESSION['role'] ?? null);
+je le mets dans un bloc php exécuté, pas dans un commentaire ni une chaîne affichée.
+string(9) "comptable" signifie chaîne de 9 caractères ; ce n'est pas une erreur.
+null signifie que la clé est absente ou nulle dans ce contexte.
+
+le code <?php ... ?> est affiché littéralement :
+    je vérifie le placement exact, les caractères échappés, un éventuel echo,
+    l'enregistrement du fichier et le passage par le serveur php. si le prénom
+    calculé s'affiche correctement, php fonctionne au moins sur cette partie.
+
+undefined variable / undefined array key :
+    la variable n'a pas été définie sur ce chemin, la clé n'a pas été sélectionnée,
+    le formulaire n'envoie pas le bon name, ou la session n'a pas été initialisée.
+    je regarde le premier avertissement, pas seulement celui qui suit.
+
+trying to access array offset on false / propriété sur false :
+    ma requête n'a peut-être trouvé aucune ligne. je teste le résultat de fetch().
+
+typeerror avec un retour array ou string :
+    la méthode renvoie en réalité false ou null. je gère le cas métier absent,
+    puis j'adapte le contrat de retour et les appelants si nécessaire.
+
+headers already sent :
+    du contenu a été envoyé avant header() ou session_start(). je cherche les
+    espaces, echo, var_dump et vues déjà affichées ; je vérifie l'ordre du rendu.
+
+could not find driver :
+    le php qui exécute l'application n'a pas le pilote pdo nécessaire. je vérifie
+    php -v, php --ini et php -m ; le php de mon terminal peut différer du serveur.
+
+unknown column / table introuvable :
+    je vérifie la base sélectionnée, le nom/casse de la table, la migration et
+    les colonnes réelles. je n'ajoute pas une colonne au hasard pour masquer l'erreur.
+
+failed to open the referenced table, code 1824 :
+    je vérifie le schéma courant et la table référencée ; puis les moteurs, clés
+    et définitions. pour une clé étrangère, types et jeux de caractères/collations
+    compatibles doivent aussi être vérifiés. je ne désactive pas les contraintes
+    pour faire disparaître le message.
+
+duplicate entry :
+    je vérifie quelle clé unique est en cause : login, id ou couple visiteur/mois.
+
+le code a2f paraît correct mais est rejeté :
+    je vérifie le type des deux valeurs, le compte ciblé et le dernier code généré.
+    !== compare aussi les types. je normalise explicitement le format attendu ;
+    je ne remplace pas aveuglément par == pour faire passer la comparaison.
+
+le formulaire ne fait rien :
+    je vérifie action, method, name, bouton submit, case du contrôleur, erreurs
+    et requête réseau. disabled n'est pas envoyé avec le formulaire.
+
+les changements ne sont pas visibles :
+    je vérifie le bon fichier, le bon dossier servi, la branche, l'enregistrement,
+    le dernier commit récupéré, puis le cache éventuel. je ne confonds pas ma
+    copie locale et le code déjà envoyé sur github.
+
+avec un débogueur, je pose un point d'arrêt à l'entrée du case, avant execute()
+et avant include de la vue. j'observe les variables et la pile d'appels.
+je ne laisse pas de var_dump de compte complet ou de mot de passe dans le projet.
+
+
+[TESTS] ma grille de vérification
+--------------------------------
+je distingue la vérification syntaxique, le test d'une fonction et le test réel
+d'un parcours dans le navigateur avec la base et la session.
+
+pour une nouvelle fonction de lecture :
+- cas normal avec un résultat connu ;
+- plusieurs résultats et ordre attendu ;
+- aucun résultat ;
+- paramètres absents ou invalides ;
+- accès anonyme et rôle incorrect ;
+- données d'un autre visiteur ;
+- affichage de caractères spéciaux.
+
+pour une écriture, j'ajoute :
+- modification de la seule fiche/ligne attendue ;
+- état métier autorisé puis interdit ;
+- valeurs aux limites, zéro, négatif, centimes selon le besoin ;
+- double soumission et rafraîchissement ;
+- refus du jeton csrf absent/invalide lorsque le mécanisme est ajouté ;
+- état de la base après une erreur au milieu de plusieurs écritures.
+
+non-régression minimale :
+- connexion visiteur et comptable, mauvais login/mot de passe et a2f incorrecte ;
+- déconnexion puis accès direct à une page protégée ;
+- accueil et sidebar correspondant au rôle ;
+- saisie de forfait, ajout et suppression autorisée d'un hors forfait ;
+- consultation d'un ancien mois et d'un visiteur sans fiche ;
+- après réalisation : refus, report décembre/janvier, paiement et téléchargement.
+
+fiche de test à remplir :
+    nom du test :
+    rôle et préconditions :
+    données de départ :
+    action réalisée :
+    résultat attendu :
+    résultat observé :
+    vérification en base :
+    verdict et date :
+
+je prépare des comptes et fiches fictifs. je ne teste pas une suppression sur des
+données importantes. une transaction peut aider pour des écritures de test,
+mais un envoi de mail ne sera pas annulé par un rollback sql.
+
+
+[COMMANDES] démarrage, recherche et git
+--------------------------------------
+depuis la racine du dépôt, pour les dépendances :
+    composer install
+si je change la configuration d'autoload :
+    composer dump-autoload
+je n'utilise pas composer update simplement pour démarrer : cela peut changer les versions.
+
+pour respecter les chemins relatifs actuels, exemple de lancement local :
+    cd public
+    php -S 127.0.0.1:8000
+puis j'ouvre http://127.0.0.1:8000/index.php.
+la base doit être démarrée et config/bdd.php doit correspondre à ma base de test.
+je ne lance pas un serveur php à la racine qui exposerait inutilement config/ et les dumps.
+
+pour vérifier la syntaxe d'un fichier depuis la racine :
+    php -l src/Controleurs/c_accueil.php
+cela ne vérifie ni les droits, ni les requêtes, ni le résultat dans le navigateur.
+
+pour rechercher :
+    rg -n 'getInfosVisiteur|connecter\(' src resources
+    rg -n 'idVisiteur|idUtilisateur' src resources public/index.php
+    rg -n 'validerCreationFrais' src public
+    rg --files src
+dans mon éditeur, je peux utiliser la recherche globale si rg n'est pas installé.
+
+pour comprendre ma copie de travail :
+    git status
+    git branch --show-current
+    git diff
+    git log --oneline -5
+
+pour récupérer dev, je vérifie d'abord mes modifications locales :
+    git switch dev
+    git pull --ff-only origin dev
+si git signale un conflit ou une divergence, je lis le message ; je n'utilise pas
+reset --hard ou un push forcé pour contourner le problème.
+
+avant une évolution isolée, je peux créer une branche dédiée :
+    git switch -c exercice/filtre-etat
+après vérification, je sélectionne les fichiers concernés avec git add, je relis
+git diff --cached puis je fais un commit avec un message précis.
+
+je ne versionne pas un mot de passe réel, un code a2f, un fichier temporaire de
+diagnostic ou un dump contenant des données personnelles.
+
+
+[ORAL] comment expliquer mes choix
+----------------------------------
+« pourquoi mvc ? »
+je sépare l'affichage, le traitement de la demande et les accès aux données pour
+retrouver plus facilement le code, le réutiliser et le tester.
+
+« pourquoi deux tables utilisateur et visiteur ? »
+le compte est commun aux rôles. le profil visiteur porte les relations métier
+avec les fiches. un comptable n'est pas un faux visiteur créé pour se connecter.
+
+« pourquoi les deux ids peuvent-ils être égaux ? »
+j'ai conservé les valeurs pendant la migration, mais l'un identifie le profil
+et l'autre référence son compte. l'égalité actuelle n'est pas une règle du modèle.
+
+« pourquoi une requête préparée ? »
+je sépare le sql de ses valeurs. le login saisi est traité comme une donnée,
+pas comme une partie de la commande sql.
+
+« pourquoi la session ? »
+une requête suivante ne retrouve pas mes variables locales. la session conserve
+les informations nécessaires au parcours connecté côté serveur.
+
+« pourquoi garder le refus ? »
+la tâche 4 demande de conserver la dépense refusée et de l'exclure du remboursement.
+la supprimer ferait perdre l'information attendue par la consultation.
+
+« pourquoi vérifier dans le contrôleur si le bouton est caché ? »
+le navigateur est contrôlé par l'utilisateur. il peut appeler l'url sans le bouton.
+
+« pourquoi une transaction pour un report ? »
+la création éventuelle de la fiche et le déplacement de la ligne doivent rester
+cohérents. je ne veux pas valider une moitié de l'opération.
+
+« comment ai-je vérifié mon évolution ? »
+je présente des données de test, le résultat attendu, le résultat obtenu, les
+cas refusés et une vérification que les parcours existants fonctionnent toujours.
+
+« quelles limites reste-t-il ? »
+je cite les limites réellement observées dans [ETAT]. je distingue une idée,
+du code écrit, une vérification de syntaxe et un test fonctionnel réussi.
+
+
+[A_COMPLETER] quand le projet sera terminé
+-----------------------------------------
+ce fichier est une première version. il ne se met pas à jour automatiquement.
+après chaque fonctionnalité terminée, je note ici :
+    fonctionnalité :
+    règle du sujet et référence :
+    route uc/action :
+    contrôleur et vue :
+    méthode pdo, paramètres et retour :
+    tables/colonnes et migration :
+    rôles autorisés et contrôles métier :
+    tests exécutés et résultat :
+    erreur rencontrée et correction comprise :
+    commit correspondant :
+
+avant de figer ma version de préparation à l'examen :
+[ ] je remplace les indications provisoires par les routes/méthodes finales.
+[ ] je documente les codes d'état réellement utilisés et leurs transitions.
+[ ] je vérifie le lien entre compte connecté et profil visiteur.
+[ ] je complète le refus, le report, les justificatifs et le paiement.
+[ ] je référence le barème véhicule réel et son mode de stockage.
+[ ] je documente le stockage, l'accès et la réutilisation des pdf.
+[ ] je garde une procédure de restauration testée avec toutes les migrations.
+[ ] je régénère la documentation technique demandée.
+[ ] je remplis les tests, y compris les refus d'accès et les cas sans données.
+[ ] je retire les diagnostics temporaires et les secrets des documents partagés.
+[ ] je m'entraîne sur plusieurs exemples de [EXAMEN] à partir du projet final.
+[ ] je peux expliquer chaque fichier modifié sans relire un corrigé mot pour mot.
+
+je peux ajouter d'autres évolutions d'entraînement à ce moment-là. je distingue
+toujours un exercice supplémentaire d'une tâche obligatoire encore non terminée.
+
+
+[SOURCES] les documents utilisés
+--------------------------------
+code lu sur whostmdz/gsb, branche dev, commit indiqué en tête du fichier :
+https://github.com/whostmdz/gsb/tree/8dc2e8e0d7c36aeafb88072d1aec2b0d5a95a95a
+
+sources principales du fonctionnement :
+public/index.php, src/Controleurs/, src/Vues/, src/Modeles/PdoGsb.php,
+resources/Outils/Utilitaires.php, config/define.php, composer.json,
+script/modif_bdd.txt et script/migrer_mdp.php.
+
+documents du sujet relus pour les règles métier :
+- GSB_partie_1-2(1).pdf, pages 12 à 17 : processus, rôles, cas d'utilisation,
+  refus/report, paiement et modèle des données ;
+- GSB_partie_3-4(1).pdf, pages 2 et 3 : missions et huit tâches obligatoires ;
+- GSB_partie_3-4(1).pdf, page 10 : indications de la maquette comptable.
+
+CAHIER_DES_CHARGES.md est une consolidation déjà présente dans le dépôt. en cas
+de doute sur une obligation, je reviens aux documents du sujet et à l'enseignant.
+les exemples d'examen et les renforcements de sécurité de ce mémo sont des pistes
+d'apprentissage/conception ; ils ne sont pas annoncés comme des demandes du jury.
