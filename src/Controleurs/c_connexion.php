@@ -90,7 +90,7 @@ switch ($action) {
                 }
         
                 // sinon, on affiche l'erreur
-                $restantes = 5 - $_SESSION['tentativesA2F'];
+                $restantes = 3 - $_SESSION['tentativesA2F'];
                 Utilitaires::ajouterErreur("Code incorrect, $restantes tentative(s) restante(s)");
                 include PATH_VIEWS . 'v_erreurs.php';
                 include PATH_VIEWS . 'v_code2facteurs.php';
