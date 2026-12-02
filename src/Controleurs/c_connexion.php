@@ -43,7 +43,7 @@ switch ($action) {
             $role = $visiteur['role'];
             Utilitaires::connecter($id, $nom, $prenom, $role);
             $email = $visiteur['email'];
-            $code = rand(1000, 9999);
+            $code = dechex(crc32(uniqid()));
             $_SESSION['tentativesA2F']=0;
             $_SESSION['tempsCode']=time()+300;
             $pdo->setCodeA2f($id,$code);
@@ -56,7 +56,6 @@ switch ($action) {
         case 'valideA2fConnexion':
             $code = filter_input(INPUT_POST, 'code', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         
-            //vérification , session expirée ou tentatives dépassées avant même de vérifier le code
             if (!isset($_SESSION['idVisiteur'], $_SESSION['tempsCode'], $_SESSION['tentativesA2F'])
                 || time() >= $_SESSION['tempsCode']
                 || $_SESSION['tentativesA2F'] >= 5

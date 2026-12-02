@@ -511,4 +511,5 @@ class PdoGsb
         return $requetePrepare->fetch()['codea2f'];
     }
 
+
 }

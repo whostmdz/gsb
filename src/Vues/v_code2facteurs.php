@@ -17,7 +17,7 @@
  */
 
 ?>
-<div class="alert alert-info" role="alert">Un email contenant un code à 4 chiffres vous a été envoyé, merci de le saisir ici...</div>
+<div class="alert alert-info" role="alert">Un email contenant un code à 8 caractères vous a été envoyé, merci de le saisir ici...</div>
 <div class="row">
     <div class="col-md-6 col-md-offset-3">
         <div class="panel panel-default">
@@ -34,7 +34,7 @@
                                     <i class="glyphicon glyphicon-qrcode"></i>
                                 </span>
                                 <input class="form-control" placeholder="Code"
-                                       name="code" type="text" maxlength="4">
+                                       name="code" type="text" maxlength="8">
                             </div>
                         </div>
                         <input class="btn btn-lg btn-success btn-block"

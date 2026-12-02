@@ -30,3 +30,6 @@ set utilisateur.email = visiteur.email;
 ALTER TABLE utilisateur ADD codea2f CHAR(4);
 update utilisateur join visiteur on visiteur.idUtilisateur = utilisateur.id
 set utilisateur.codea2f = visiteur.codea2f;
+
+
+alter table utilisateur pour le codea2f afin de mettre varchar(8)
