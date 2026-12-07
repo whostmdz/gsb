@@ -30,6 +30,9 @@ $uc = filter_input(INPUT_GET, 'uc', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="./styles/bootstrap/bootstrap.css" rel="stylesheet">
     <link href="./styles/style.css" rel="stylesheet">
+    <?php if (($_SESSION['role'] ?? '')==='comptable'){ ?>
+        <link rel="stylesheet" href="./styles/bootstrap/bootstrap_comptable.css">
+    <?php } ?>
 </head>
 
 <body>

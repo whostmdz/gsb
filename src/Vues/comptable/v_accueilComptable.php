@@ -18,7 +18,7 @@
 
 
 
-<div class="alert alert-warning" role="alert"><strong>Rappel : </strong>Page Comptable
+<div class="alert alert-warning" role="alert"><strong>Rappel : </strong> Contrôlez que les frais forfaitisés sont conformes : nombre de jours enregistrés ne dépassant pas le nombre de jours effectivement travaillés (congés), distance kilométrique cohérente, éventuellement consultation des fiches de comptes-rendus pour s'assurer des déplacements effectifs. En cas d'incohérence ou d'erreur constatée, contacter par téléphone le visiteur pour régler le litige. Les valeurs sont corrigées en conséquence sans que ne soit conservée trace de la modification.
 </div>
 <div id="accueil">
     <h2>

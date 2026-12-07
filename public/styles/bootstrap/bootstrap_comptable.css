@@ -1,0 +1,55 @@
+/* je définis les couleurs de l'espace comptable */
+:root {
+    --bs-primary: #fb8500;
+    --bs-primary-rgb: 253, 126, 20;
+    
+    --bs-link-color: #b45309;
+    --bs-link-color-rgb: 180, 83, 9;
+    
+    --bs-link-hover-color: #92400e;
+    --bs-link-hover-color-rgb: 146, 64, 14;
+    }
+    
+    /* je change la couleur des boutons */
+    .btn-primary {
+    --bs-btn-color: #000;
+    --bs-btn-bg: #fb8500;
+    --bs-btn-border-color: #fb8500;
+    
+    --bs-btn-hover-color: #000;
+    --bs-btn-hover-bg: #fb8500;
+    --bs-btn-hover-border-color: #fb8500;
+    
+    --bs-btn-active-color: #000;
+    --bs-btn-active-bg: #fb8500;
+    --bs-btn-active-border-color: #fb8500;
+    
+    --bs-btn-disabled-color: #000;
+    --bs-btn-disabled-bg: #fb8500;
+    --bs-btn-disabled-border-color: #fb8500;
+    
+    --bs-btn-focus-shadow-rgb: 253, 126, 20;
+    }
+    
+    /* je change la couleur de la sidebar */
+    .nav-pills {
+    --bs-nav-pills-link-active-bg: #fb8500;
+    --bs-nav-pills-link-active-color: #000;
+    }
+    
+    /* je change la couleur des entêtes */
+    .text-bg-primary {
+    color: #000 !important;
+    }
+    
+    /* je change le fond de la sidebar */
+    .gsb-sidebar {
+    --bs-tertiary-bg-rgb: #f3f4f6;
+    }
+    
+    /* je change la couleur des champs sélectionnés */
+    .form-control:focus,
+    .form-select:focus {
+    border-color: #fb8500;
+    box-shadow: 0 0 0 0.25rem rgba(253, 126, 20, 0.25);
+    }
