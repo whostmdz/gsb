@@ -64,6 +64,12 @@ if (in_array($uc, ['gererFrais', 'etatFrais'], true)
         case 'etatFrais':
             include PATH_CTRLS . 'c_etatFrais.php';
             break;
+        case 'validerFicheFrais':
+            include PATH_CTRLS . 'c_validerFicheFrais.php';
+            break;
+        case 'suivrePaiement':
+            include PATH_CTRLS . 'c_suivrePaiement.php';
+            break;
         case 'deconnexion':
             include PATH_CTRLS . 'c_deconnexion.php';
             break;
@@ -75,3 +81,5 @@ if (in_array($uc, ['gererFrais', 'etatFrais'], true)
 }
 require PATH_VIEWS . 'v_pied.php';
 ob_end_flush();
+
+
