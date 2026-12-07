@@ -1,0 +1,145 @@
+<?php
+$e = static fn($valeur) => htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+$modifiable = $fiche && $fiche['idEtat'] === 'CL';
+?>
+
+<h2>Valider la fiche de frais</h2>
+
+<?php if ($message !== '') { ?>
+    <div class="alert alert-success" role="status"><?= $e($message) ?></div>
+<?php } ?>
+<?php if ($erreur !== '') { ?>
+    <div class="alert alert-danger" role="alert"><?= $e($erreur) ?></div>
+<?php } ?>
+
+<div class="card border-primary mb-4">
+    <div class="card-header text-bg-primary">Choisir une fiche</div>
+    <div class="card-body">
+        <form method="get" action="index.php" class="row g-3 align-items-end">
+            <input type="hidden" name="uc" value="validerFicheFrais">
+            <div class="col-md-6">
+                <label for="visiteur" class="form-label">Choisir le visiteur</label>
+                <input type="text" name="visiteur" id="visiteur" class="form-control" list="visiteurs"
+                       value="<?= $e($visiteurs[$idVisiteur] ?? '') ?>" required placeholder="Saisir un nom">
+                <datalist id="visiteurs">
+                    <?php foreach ($visiteurs as $libelle) { ?>
+                        <option value="<?= $e($libelle) ?>"></option>
+                    <?php } ?>
+                </datalist>
+            </div>
+            <div class="col-md-3">
+                <label for="mois" class="form-label">Mois</label>
+                <input type="month" name="mois" id="mois" class="form-control"
+                       value="<?= $e($moisChoisi) ?>" max="<?= $e($moisMax) ?>" required>
+            </div>
+            <div class="col-md-3">
+                <button type="submit" class="btn btn-primary">Afficher la fiche</button>
+            </div>
+        </form>
+        <form method="post" action="index.php?uc=validerFicheFrais" class="mt-3"
+              onsubmit="return confirm('Clôturer toutes les fiches en cours de ce mois ?')">
+            <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+            <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
+            <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
+            <button type="submit" name="action" value="cloturerMois" class="btn btn-outline-secondary">
+                Clôturer les fiches de <?= $e($moisChoisi) ?>
+            </button>
+        </form>
+    </div>
+</div>
+
+<?php if ($fiche) { ?>
+    <p>État : <strong><?= $e($fiche['idEtat'] === 'VA' ? 'Validée' : $fiche['libEtat']) ?></strong>
+       — Dernière modification : <?= $e($fiche['dateModif']) ?></p>
+    <?php if (!$modifiable) { ?>
+        <div class="alert alert-info">Seules les fiches clôturées peuvent être corrigées ou validées.</div>
+    <?php } ?>
+
+    <div class="card border-primary mb-4">
+        <div class="card-header text-bg-primary">Éléments forfaitisés</div>
+        <div class="card-body">
+            <form method="post" action="index.php?uc=validerFicheFrais">
+                <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+                <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
+                <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
+                <?php foreach ($lesFraisForfait as $frais) { ?>
+                    <div class="row mb-3 align-items-center">
+                        <label class="col-sm-6 col-form-label" for="frais-<?= $e($frais['idfrais']) ?>">
+                            <?= $e($frais['libelle']) ?>
+                        </label>
+                        <div class="col-sm-6">
+                            <input type="number" class="form-control" id="frais-<?= $e($frais['idfrais']) ?>"
+                                   name="lesFrais[<?= $e($frais['idfrais']) ?>]" value="<?= $e($frais['quantite']) ?>"
+                                   min="0" max="2147483647" step="1" required <?= !$modifiable ? 'disabled' : '' ?>>
+                        </div>
+                    </div>
+                <?php } ?>
+                <?php if ($modifiable) { ?>
+                    <button class="btn btn-primary" type="submit" name="action" value="corrigerForfaits">Corriger</button>
+                    <button class="btn btn-outline-secondary" type="reset">Réinitialiser</button>
+                <?php } ?>
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-primary mb-4">
+        <div class="card-header text-bg-primary">Éléments hors forfait</div>
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead><tr><th>Date</th><th>Libellé</th><th>Montant</th><th>Actions</th></tr></thead>
+                <tbody>
+                <?php foreach ($lesFraisHorsForfait as $frais) {
+                    $refuse = str_starts_with(strtoupper((string) $frais['libelle']), 'REFUSE :');
+                    ?>
+                    <tr>
+                        <td><?= $e($frais['date']) ?></td>
+                        <td><?= $e($frais['libelle']) ?></td>
+                        <td><?= $e(number_format((float) $frais['montant'], 2, ',', ' ')) ?> €</td>
+                        <td>
+                            <?php if ($modifiable && !$refuse) { ?>
+                                <form method="post" action="index.php?uc=validerFicheFrais" class="d-flex gap-2 flex-wrap">
+                                    <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+                                    <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
+                                    <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
+                                    <input type="hidden" name="idFrais" value="<?= $e($frais['id']) ?>">
+                                    <button type="submit" name="action" value="refuserFrais" class="btn btn-outline-danger btn-sm"
+                                            onclick="return confirm('Refuser ce frais ?')">Refuser</button>
+                                    <button type="submit" name="action" value="reporterFrais" class="btn btn-outline-secondary btn-sm"
+                                            onclick="return confirm('Reporter ce frais au mois suivant ?')">Reporter</button>
+                                </form>
+                            <?php } elseif ($refuse) { ?>
+                                <span class="text-danger">Non remboursé</span>
+                            <?php } else { ?>—<?php } ?>
+                        </td>
+                    </tr>
+                <?php } ?>
+                <?php if (!$lesFraisHorsForfait) { ?>
+                    <tr><td colspan="4">Aucun frais hors forfait.</td></tr>
+                <?php } ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="card border-primary mb-4">
+        <div class="card-header text-bg-primary">Justificatifs et validation</div>
+        <div class="card-body">
+            <p>Montant <?= $modifiable ? 'à valider' : 'enregistré' ?> :
+                <strong><?= $e(number_format((float) ($modifiable ? $montantTotal : $fiche['montantValide']), 2, ',', ' ')) ?> €</strong></p>
+            <form method="post" action="index.php?uc=validerFicheFrais"
+                  onsubmit="return confirm('Valider définitivement cette fiche de frais ?')">
+                <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
+                <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
+                <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
+                <label for="nbJustificatifs" class="form-label">Nombre de justificatifs</label>
+                <input type="number" id="nbJustificatifs" name="nbJustificatifs" class="form-control mb-3"
+                       min="0" max="2147483647" step="1" value="<?= $e($fiche['nbJustificatifs'] ?? 0) ?>"
+                       required <?= !$modifiable ? 'disabled' : '' ?>>
+                <?php if ($modifiable) { ?>
+                    <button class="btn btn-success" name="action" value="validerFiche" type="submit">Valider la fiche</button>
+                    <button class="btn btn-outline-secondary" type="reset">Réinitialiser</button>
+                <?php } ?>
+            </form>
+        </div>
+    </div>
+<?php } ?>

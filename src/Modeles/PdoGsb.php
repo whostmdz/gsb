@@ -434,7 +434,7 @@ class PdoGsb
      * @return un tableau avec des champs de jointure entre une fiche de frais
      *         et la ligne d'état
      */
-    public function getLesInfosFicheFrais($idVisiteur, $mois): array
+    public function getLesInfosFicheFrais($idVisiteur, $mois): array|false
     {
         $requetePrepare = $this->connexion->prepare(
             'SELECT fichefrais.idetat as idEtat, '
@@ -511,5 +511,170 @@ class PdoGsb
         return $requetePrepare->fetch()['codea2f'];
     }
 
+
+
+    // je récupère les visiteurs à partir des comptes utilisateurs
+    public function getLesVisiteursComptable(): array
+    {
+        $req = $this->connexion->query(
+            "SELECT v.id, u.nom, u.prenom FROM visiteur v
+             INNER JOIN utilisateur u ON u.id = v.id
+             WHERE u.role = 'visiteur' ORDER BY u.nom, u.prenom, v.id"
+        );
+        return $req->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    // je clôture uniquement les fiches du mois choisi encore en cours de saisie
+    public function cloturerFichesMois($mois): int
+    {
+        if (!preg_match('/^\d{4}(0[1-9]|1[0-2])$/D', $mois) || $mois >= date('Ym')) {
+            throw new \DomainException('Seuls les mois terminés peuvent être clôturés.');
+        }
+        $req = $this->connexion->prepare(
+            "UPDATE fichefrais SET idetat = 'CL', datemodif = CURRENT_DATE
+             WHERE mois = ? AND idetat = 'CR'"
+        );
+        $req->execute([$mois]);
+        return $req->rowCount();
+    }
+
+    // je calcule le montant depuis les tarifs en bdd, sans les frais refusés
+    public function getMontantFicheComptable($idVisiteur, $mois): string
+    {
+        $req = $this->connexion->prepare(
+            "SELECT COALESCE((SELECT SUM(l.quantite * f.montant)
+                FROM lignefraisforfait l INNER JOIN fraisforfait f ON f.id = l.idfraisforfait
+                WHERE l.idvisiteur = ? AND l.mois = ?), 0)
+             + COALESCE((SELECT SUM(montant) FROM lignefraishorsforfait
+                WHERE idvisiteur = ? AND mois = ?
+                AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%'), 0)"
+        );
+        $req->execute([$idVisiteur, $mois, $idVisiteur, $mois]);
+        return (string) $req->fetchColumn();
+    }
+
+    // je verrouille la fiche pendant les modifications pour éviter deux validations simultanées
+    public function traiterFicheComptable($idVisiteur, $mois, $action, array $donnees): void
+    {
+        $this->connexion->beginTransaction();
+        try {
+            $req = $this->connexion->prepare(
+                'SELECT idetat FROM fichefrais WHERE idvisiteur = ? AND mois = ? FOR UPDATE'
+            );
+            $req->execute([$idVisiteur, $mois]);
+            if ($req->fetchColumn() !== 'CL') {
+                throw new \DomainException('Seule une fiche clôturée peut être modifiée ou validée.');
+            }
+
+            switch ($action) {
+                case 'corrigerForfaits':
+                    $attendus = array_column($this->getLesFraisForfait($idVisiteur, $mois), 'idfrais');
+                    $frais = $donnees['lesFrais'] ?? [];
+                    if (!is_array($frais) || count($frais) !== count($attendus)) {
+                        throw new \DomainException('Les quantités sont incomplètes.');
+                    }
+                    foreach ($attendus as $idFrais) {
+                        if (!isset($frais[$idFrais]) || filter_var(
+                            $frais[$idFrais], FILTER_VALIDATE_INT,
+                            ['options' => ['min_range' => 0, 'max_range' => 2147483647]]
+                        ) === false) {
+                            throw new \DomainException('Les quantités doivent être des entiers positifs ou nuls.');
+                        }
+                    }
+                    $this->majFraisForfait($idVisiteur, $mois, $frais);
+                    break;
+
+                case 'refuserFrais':
+                case 'reporterFrais':
+                    $idFrais = filter_var($donnees['idFrais'] ?? null, FILTER_VALIDATE_INT,
+                        ['options' => ['min_range' => 1]]);
+                    if (!$idFrais) {
+                        throw new \DomainException('Frais incorrect.');
+                    }
+                    $req = $this->connexion->prepare(
+                        "SELECT id FROM lignefraishorsforfait
+                         WHERE id = ? AND idvisiteur = ? AND mois = ?
+                         AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%' FOR UPDATE"
+                    );
+                    $req->execute([$idFrais, $idVisiteur, $mois]);
+                    if (!$req->fetchColumn()) {
+                        throw new \DomainException('Ce frais est introuvable ou déjà refusé.');
+                    }
+
+                    if ($action === 'refuserFrais') {
+                        // je garde le frais visible pour le visiteur, sans le rembourser
+                        $req = $this->connexion->prepare(
+                            "UPDATE lignefraishorsforfait
+                             SET libelle = LEFT(CONCAT('REFUSE : ', COALESCE(libelle, '')), 100)
+                             WHERE id = ? AND idvisiteur = ? AND mois = ?"
+                        );
+                        $req->execute([$idFrais, $idVisiteur, $mois]);
+                    } else {
+                        $moisSuivant = \DateTimeImmutable::createFromFormat('!Ym', $mois)
+                            ->modify('+1 month')->format('Ym');
+                        $req = $this->connexion->prepare(
+                            'SELECT idetat FROM fichefrais WHERE idvisiteur = ? AND mois = ? FOR UPDATE'
+                        );
+                        $req->execute([$idVisiteur, $moisSuivant]);
+                        $etat = $req->fetchColumn();
+                        if ($etat === false) {
+                            // je crée la fiche suivante sans toucher aux autres fiches du visiteur
+                            $req = $this->connexion->prepare(
+                                "INSERT INTO fichefrais (idvisiteur, mois, nbjustificatifs, montantvalide, datemodif, idetat)
+                                 VALUES (?, ?, 0, 0, CURRENT_DATE, 'CR')"
+                            );
+                            $req->execute([$idVisiteur, $moisSuivant]);
+                            $req = $this->connexion->prepare(
+                                'INSERT INTO lignefraisforfait (idvisiteur, mois, idfraisforfait, quantite)
+                                 SELECT ?, ?, id, 0 FROM fraisforfait'
+                            );
+                            $req->execute([$idVisiteur, $moisSuivant]);
+                        } elseif (!in_array($etat, ['CR', 'CL'], true)) {
+                            throw new \DomainException('La fiche du mois suivant est déjà validée ou remboursée.');
+                        }
+                        $req = $this->connexion->prepare(
+                            'UPDATE lignefraishorsforfait SET mois = ? WHERE id = ? AND idvisiteur = ? AND mois = ?'
+                        );
+                        $req->execute([$moisSuivant, $idFrais, $idVisiteur, $mois]);
+                    }
+                    break;
+
+                case 'validerFiche':
+                    $nb = filter_var($donnees['nbJustificatifs'] ?? null, FILTER_VALIDATE_INT,
+                        ['options' => ['min_range' => 0, 'max_range' => 2147483647]]);
+                    if ($nb === false) {
+                        throw new \DomainException('Le nombre de justificatifs doit être un entier positif ou nul.');
+                    }
+                    $montant = $this->getMontantFicheComptable($idVisiteur, $mois);
+                    $req = $this->connexion->prepare(
+                        "UPDATE fichefrais SET nbjustificatifs = ?, montantvalide = ?,
+                         idetat = 'VA', datemodif = CURRENT_DATE
+                         WHERE idvisiteur = ? AND mois = ? AND idetat = 'CL'"
+                    );
+                    $req->execute([$nb, $montant, $idVisiteur, $mois]);
+                    break;
+
+                default:
+                    throw new \DomainException('Action inconnue.');
+            }
+            $this->connexion->commit();
+        } catch (\Throwable $e) {
+            if ($this->connexion->inTransaction()) {
+                $this->connexion->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // je limite la suppression du visiteur à sa propre fiche encore en cours
+    public function supprimerFraisHorsForfaitVisiteur($idFrais, $idVisiteur, $mois): void
+    {
+        $req = $this->connexion->prepare(
+            "DELETE l FROM lignefraishorsforfait l
+             INNER JOIN fichefrais f ON f.idvisiteur = l.idvisiteur AND f.mois = l.mois
+             WHERE l.id = ? AND l.idvisiteur = ? AND l.mois = ? AND f.idetat = 'CR'"
+        );
+        $req->execute([$idFrais, $idVisiteur, $mois]);
+    }
 
 }

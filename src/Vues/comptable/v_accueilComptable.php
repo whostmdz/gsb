@@ -40,11 +40,11 @@
             <div class="card-body">
                 <div class="row">
                     <div class="col-12 d-flex flex-column flex-sm-row gap-3">
-                        <a href="index.php?uc=gererFraisComptable&action=saisirFrais"
+                        <a href="index.php?uc=validerFicheFrais"
                            class="btn btn-success btn-lg" role="button">
                             <svg class="icon" aria-hidden="true" focusable="false"><use href="./images/icons.svg#pencil"></use></svg>
                             <br>Valider les fiches de frais</a>
-                        <a href="index.php?uc=etatFrais&action=selectionnerMois"
+                        <a href="index.php?uc=suivrePaiement&amp;action=selectionnerMois"
                            class="btn btn-primary btn-lg" role="button">
                             <svg class="icon" aria-hidden="true" focusable="false"><use href="./images/icons.svg#list-alt"></use></svg>
                             <br>Suivre le paiement des fiches de frais</a>

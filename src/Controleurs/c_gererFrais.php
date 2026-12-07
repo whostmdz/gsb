@@ -22,6 +22,18 @@ $mois = Utilitaires::getMois(date('d/m/Y'));
 $numAnnee = substr($mois, 0, 4);
 $numMois = substr($mois, 4, 2);
 $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+// je ne laisse plus modifier une fiche qui a été clôturée
+$fiche = $pdo->getLesInfosFicheFrais($idVisiteur, $mois);
+if ($fiche && $fiche['idEtat'] !== 'CR' && $action !== 'saisirFrais') {
+    Utilitaires::ajouterErreur('Cette fiche est clôturée, vous ne pouvez plus la modifier.');
+    include PATH_VIEWS . 'v_erreurs.php';
+    return;
+}
+if (!$fiche && $action !== 'saisirFrais') {
+    Utilitaires::ajouterErreur('Aucune fiche de frais pour ce mois.');
+    include PATH_VIEWS . 'v_erreurs.php';
+    return;
+}
 switch ($action) {
     case 'saisirFrais':
         if ($pdo->estPremierFraisMois($idVisiteur, $mois)) {
@@ -52,8 +64,13 @@ switch ($action) {
         break;
     case 'supprimerFrais':
         $idFrais = filter_input(INPUT_GET, 'idFrais', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $pdo->supprimerFraisHorsForfait($idFrais);
+        $pdo->supprimerFraisHorsForfaitVisiteur($idFrais, $idVisiteur, $mois);
         break;
+}
+if ($fiche && $fiche['idEtat'] !== 'CR') {
+    Utilitaires::ajouterErreur('Cette fiche est clôturée. Consultez-la dans vos fiches de frais.');
+    include PATH_VIEWS . 'v_erreurs.php';
+    return;
 }
 $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $mois);
 $lesFraisForfait = $pdo->getLesFraisForfait($idVisiteur, $mois);

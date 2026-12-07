@@ -44,6 +44,11 @@ if (in_array($uc, ['gererFrais', 'etatFrais'], true)
     http_response_code(403);
     Utilitaires::ajouterErreur("Vous n'avez pas accès à cette page.");
     include PATH_VIEWS . 'v_erreurs.php';
+} elseif (in_array($uc, ['accueilComptable', 'gererFraisComptable', 'validerFicheFrais', 'suivrePaiement'], true)
+    && (!$estConnecte || ($_SESSION['role'] ?? null) !== 'comptable')) {
+    http_response_code(403);
+    Utilitaires::ajouterErreur("Vous n'avez pas accès à cette page.");
+    include PATH_VIEWS . 'v_erreurs.php';
 } else {
     switch ($uc) {
         case 'connexion':
@@ -59,7 +64,7 @@ if (in_array($uc, ['gererFrais', 'etatFrais'], true)
             include PATH_CTRLS . 'c_gererFrais.php';
             break;
         case 'gererFraisComptable':
-            include PATH_CTRLS . 'c_gererFraisComptable.php';
+            include PATH_CTRLS . 'c_validerFicheFrais.php';
             break;
         case 'etatFrais':
             include PATH_CTRLS . 'c_etatFrais.php';

@@ -42,7 +42,7 @@
 
         <?php if (($_SESSION['role'] ?? null) === 'comptable') { ?>
         <li class="nav-item">
-            <a href="index.php?uc=validerFicheFrais&amp;action=saisirFrais"
+            <a href="index.php?uc=validerFicheFrais"
                 class="nav-link<?php if ($uc === 'validerFicheFrais') { ?> active<?php } ?>"
                 <?php if ($uc === 'validerFicheFrais') { ?>aria-current="page" <?php } ?>>
                 <svg class="icon" aria-hidden="true" focusable="false">
