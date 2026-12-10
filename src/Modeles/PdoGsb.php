@@ -639,11 +639,16 @@ class PdoGsb
                     }
                     break;
 
+                case 'enregistrerJustificatifs':
                 case 'validerFiche':
                     $nb = filter_var($donnees['nbJustificatifs'] ?? null, FILTER_VALIDATE_INT,
                         ['options' => ['min_range' => 0, 'max_range' => 2147483647]]);
                     if ($nb === false) {
                         throw new \DomainException('Le nombre de justificatifs doit être un entier positif ou nul.');
+                    }
+                    if ($action === 'enregistrerJustificatifs') {
+                        $this->majNbJustificatifs($idVisiteur, $mois, $nb);
+                        break;
                     }
                     $montant = $this->getMontantFicheComptable($idVisiteur, $mois);
                     $req = $this->connexion->prepare(

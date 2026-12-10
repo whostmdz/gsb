@@ -66,6 +66,7 @@ if ($estPost) {
                 'corrigerForfaits' => 'Les quantités ont été corrigées.',
                 'refuserFrais' => 'Le frais a été refusé.',
                 'reporterFrais' => 'Le frais a été reporté au mois suivant.',
+                'enregistrerJustificatifs' => 'Le nombre de justificatifs a été enregistré.',
                 'validerFiche' => 'La fiche de frais a été validée.',
             };
         }

@@ -126,8 +126,7 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
         <div class="card-body">
             <p>Montant <?= $modifiable ? 'à valider' : 'enregistré' ?> :
                 <strong><?= $e(number_format((float) ($modifiable ? $montantTotal : $fiche['montantValide']), 2, ',', ' ')) ?> €</strong></p>
-            <form method="post" action="index.php?uc=validerFicheFrais"
-                  onsubmit="return confirm('Valider définitivement cette fiche de frais ?')">
+            <form method="post" action="index.php?uc=validerFicheFrais">
                 <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
                 <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
                 <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
@@ -136,7 +135,9 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
                        min="0" max="2147483647" step="1" value="<?= $e($fiche['nbJustificatifs'] ?? 0) ?>"
                        required <?= !$modifiable ? 'disabled' : '' ?>>
                 <?php if ($modifiable) { ?>
-                    <button class="btn btn-success" name="action" value="validerFiche" type="submit">Valider la fiche</button>
+                    <button class="btn btn-primary" name="action" value="enregistrerJustificatifs" type="submit">Enregistrer les justificatifs</button>
+                    <button class="btn btn-success" name="action" value="validerFiche" type="submit"
+                            onclick="return confirm('Valider définitivement cette fiche de frais ?')">Valider la fiche</button>
                     <button class="btn btn-outline-secondary" type="reset">Réinitialiser</button>
                 <?php } ?>
             </form>
