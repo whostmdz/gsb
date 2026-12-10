@@ -45,6 +45,7 @@ $uc = filter_input(INPUT_GET, 'uc', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
         }
         ?>
 
+        <div class="gsb-colonne">
         <main class="gsb-contenu p-3 p-lg-4">
             <?php if (!$estConnecte) { ?>
                 <h1>
