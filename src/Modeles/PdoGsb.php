@@ -677,4 +677,34 @@ class PdoGsb
         $req->execute([$idFrais, $idVisiteur, $mois]);
     }
 
+    public function getFichesASuivre(): array
+    {
+        $req = $this->connexion->query(
+            "SELECT f.idvisiteur, f.mois, u.nom, u.prenom, e.libelle
+             FROM fichefrais f JOIN visiteur v ON v.id = f.idvisiteur
+             JOIN utilisateur u ON u.id = v.idUtilisateur
+             JOIN etat e ON e.id = f.idetat
+             WHERE f.idetat IN ('VA', 'MP')
+             ORDER BY f.mois, u.nom, u.prenom, f.idvisiteur"
+        );
+        return $req->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public function suivrePaiement(string $idVisiteur, string $mois, string $action): void
+    {
+        [$avant, $apres] = match ($action) {
+            'mettreEnPaiement' => ['VA', 'MP'],
+            'confirmerRemboursement' => ['MP', 'RB'],
+            default => throw new \DomainException('Action de paiement inconnue.')
+        };
+        // Je contrôle l’état dans la requête pour éviter de rejouer une transition.
+        $req = $this->connexion->prepare(
+            'UPDATE fichefrais SET idetat = ?, datemodif = CURRENT_DATE
+             WHERE idvisiteur = ? AND mois = ? AND idetat = ?'
+        );
+        $req->execute([$apres, $idVisiteur, $mois, $avant]);
+        if ($req->rowCount() !== 1) {
+            throw new \DomainException("Cette opération ne correspond plus à l’état de la fiche.");
+        }
+    }
 }
