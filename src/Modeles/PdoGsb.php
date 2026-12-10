@@ -547,7 +547,7 @@ class PdoGsb
                 WHERE l.idvisiteur = ? AND l.mois = ?), 0)
              + COALESCE((SELECT SUM(montant) FROM lignefraishorsforfait
                 WHERE idvisiteur = ? AND mois = ?
-                AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%'), 0)"
+                AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%'), 0)" //renvoie la première valeur non nulle d'une liste d'expressions
         );
         $req->execute([$idVisiteur, $mois, $idVisiteur, $mois]);
         return (string) $req->fetchColumn();
