@@ -74,6 +74,21 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
                         </div>
                     </div>
                 <?php } ?>
+                <?php if ($baremeKm && ($modifiable || $fiche['vehicule'])) { ?>
+                    <div class="row mb-3 align-items-center">
+                        <label class="col-sm-6 col-form-label" for="vehicule">Véhicule déclaré</label>
+                        <div class="col-sm-6">
+                            <select class="form-select" name="vehicule" id="vehicule" <?= !$modifiable ? 'disabled' : '' ?>>
+                                <option value="">Choisir un véhicule</option>
+                                <?php foreach ($baremeKm as $vehicule => $prix) { ?>
+                                    <option value="<?= $e($vehicule) ?>" <?= $fiche['vehicule'] === $vehicule ? 'selected' : '' ?>>
+                                        <?= $e($vehicule) ?> · <?= number_format($prix, 3, ',') ?> €/km
+                                    </option>
+                                <?php } ?>
+                            </select>
+                        </div>
+                    </div>
+                <?php } ?>
                 <?php if ($modifiable) { ?>
                     <button class="btn btn-primary" type="submit" name="action" value="corrigerForfaits">Corriger</button>
                     <button class="btn btn-outline-secondary" type="reset">Réinitialiser</button>
@@ -124,8 +139,12 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
     <div class="card border-primary mb-4">
         <div class="card-header text-bg-primary">Justificatifs et validation</div>
         <div class="card-body">
-            <p>Montant <?= $modifiable ? 'à valider' : 'enregistré' ?> :
-                <strong><?= $e(number_format((float) ($modifiable ? $montantTotal : $fiche['montantValide']), 2, ',', ' ')) ?> €</strong></p>
+            <?php if ($montantTotal === null && $modifiable) { ?>
+                <p class="alert alert-warning">Choisissez le véhicule déclaré puis cliquez sur « Corriger » pour calculer le montant.</p>
+            <?php } else { ?>
+                <p>Montant <?= $modifiable ? 'à valider' : 'enregistré' ?> :
+                    <strong><?= $e(number_format((float) $montantTotal, 2, ',', ' ')) ?> €</strong></p>
+            <?php } ?>
             <form method="post" action="index.php?uc=validerFicheFrais">
                 <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
                 <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
@@ -137,6 +156,7 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
                 <?php if ($modifiable) { ?>
                     <button class="btn btn-primary" name="action" value="enregistrerJustificatifs" type="submit">Enregistrer les justificatifs</button>
                     <button class="btn btn-success" name="action" value="validerFiche" type="submit"
+                            <?= $montantTotal === null ? 'disabled' : '' ?>
                             onclick="return confirm('Valider définitivement cette fiche de frais ?')">Valider la fiche</button>
                     <button class="btn btn-outline-secondary" type="reset">Réinitialiser</button>
                 <?php } ?>

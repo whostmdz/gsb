@@ -25,6 +25,10 @@
         <strong><u>Etat :</u></strong> <?php echo $libEtat ?>
         depuis le <?php echo $dateModif ?> <br>
         <strong><u>Montant validé :</u></strong> <?php echo $montantValide ?>
+        <?php if (isset($lesInfosFicheFrais['tarifKm'])) { ?>
+            <br>Véhicule déclaré : <?= htmlspecialchars($lesInfosFicheFrais['vehicule']) ?>
+            (<?= number_format($lesInfosFicheFrais['tarifKm'], 3, ',') ?> €/km)
+        <?php } ?>
     </div>
 </div>
 <div class="card border-info mb-4">

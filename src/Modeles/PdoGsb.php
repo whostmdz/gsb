@@ -46,6 +46,15 @@ require '../config/bdd.php';
 
 class PdoGsb
 {
+    // les prix au km du fichier ETAT-FRAIS
+    public const DEBUT_BAREME = '202609';
+    public const BAREME_KM = [
+        'Diesel 4 CV' => 0.529,
+        'Diesel 5/6 CV' => 0.606,
+        'Essence 4 CV' => 0.636,
+        'Essence 5/6 CV' => 0.665
+    ];
+
     protected $connexion;
     private static $instance = null;
 
@@ -171,6 +180,7 @@ class PdoGsb
         $requetePrepare = $this->connexion->prepare(
             'SELECT fraisforfait.id as idfrais, '
             . 'fraisforfait.libelle as libelle, '
+            . 'fraisforfait.montant as montant, '
             . 'lignefraisforfait.quantite as quantite '
             . 'FROM lignefraisforfait '
             . 'INNER JOIN fraisforfait '
@@ -441,6 +451,7 @@ class PdoGsb
             . 'fichefrais.datemodif as dateModif,'
             . 'fichefrais.nbjustificatifs as nbJustificatifs, '
             . 'fichefrais.montantvalide as montantValide, '
+            . 'fichefrais.vehicule, '
             . 'etat.libelle as libEtat '
             . 'FROM fichefrais '
             . 'INNER JOIN etat ON fichefrais.idetat = etat.id '
@@ -451,6 +462,9 @@ class PdoGsb
         $requetePrepare->bindParam(':unMois', $mois, PDO::PARAM_STR);
         $requetePrepare->execute();
         $laLigne = $requetePrepare->fetch();
+        if ($laLigne && $mois >= self::DEBUT_BAREME) {
+            $laLigne['tarifKm'] = self::BAREME_KM[$laLigne['vehicule']] ?? null;
+        }
         return $laLigne;
     }
 
@@ -538,19 +552,31 @@ class PdoGsb
         return $req->rowCount();
     }
 
-    // je calcule le montant depuis les tarifs en bdd, sans les frais refusés
-    public function getMontantFicheComptable($idVisiteur, $mois): string
+    public function getMontantFicheComptable($idVisiteur, $mois): ?string
     {
+        $fiche = $this->getLesInfosFicheFrais($idVisiteur, $mois);
+        $lesFrais = $this->getLesFraisForfait($idVisiteur, $mois);
+        $total = 0;
+        foreach ($lesFrais as $frais) {
+            $prix = $frais['montant'];
+            if ($frais['idfrais'] === 'KM' && $mois >= self::DEBUT_BAREME && $frais['quantite'] > 0) {
+                if (!isset($fiche['tarifKm'])) {
+                    return null;
+                }
+                $prix = $fiche['tarifKm'];
+            }
+            // j'arrondi après avoir multiplié pour garder les 3 chiffres du tarif
+            $total += round($frais['quantite'] * $prix, 2);
+        }
+
         $req = $this->connexion->prepare(
-            "SELECT COALESCE((SELECT SUM(l.quantite * f.montant)
-                FROM lignefraisforfait l INNER JOIN fraisforfait f ON f.id = l.idfraisforfait
-                WHERE l.idvisiteur = ? AND l.mois = ?), 0)
-             + COALESCE((SELECT SUM(montant) FROM lignefraishorsforfait
-                WHERE idvisiteur = ? AND mois = ?
-                AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%'), 0)" //renvoie la première valeur non nulle d'une liste d'expressions
+            "SELECT COALESCE(SUM(montant), 0) FROM lignefraishorsforfait
+             WHERE idvisiteur = ? AND mois = ?
+             AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%'"
         );
-        $req->execute([$idVisiteur, $mois, $idVisiteur, $mois]);
-        return (string) $req->fetchColumn();
+        $req->execute([$idVisiteur, $mois]);
+        $total += $req->fetchColumn();
+        return number_format($total, 2, '.', '');
     }
 
     // je verrouille la fiche pendant les modifications pour éviter deux validations simultanées
@@ -580,6 +606,18 @@ class PdoGsb
                         ) === false) {
                             throw new \DomainException('Les quantités doivent être des entiers positifs ou nuls.');
                         }
+                    }
+                    if ($mois >= self::DEBUT_BAREME && array_key_exists('vehicule', $donnees)) {
+                        $vehicule = $donnees['vehicule'];
+                        if ($vehicule === '') {
+                            $vehicule = null;
+                        } elseif (!is_string($vehicule) || !isset(self::BAREME_KM[$vehicule])) {
+                            throw new \DomainException('Véhicule incorrect.');
+                        }
+                        $req = $this->connexion->prepare(
+                            'UPDATE fichefrais SET vehicule = ? WHERE idvisiteur = ? AND mois = ?'
+                        );
+                        $req->execute([$vehicule, $idVisiteur, $mois]);
                     }
                     $this->majFraisForfait($idVisiteur, $mois, $frais);
                     break;
@@ -651,6 +689,9 @@ class PdoGsb
                         break;
                     }
                     $montant = $this->getMontantFicheComptable($idVisiteur, $mois);
+                    if ($montant === null) {
+                        throw new \DomainException('Enregistrez le véhicule déclaré avant de valider la fiche.');
+                    }
                     $req = $this->connexion->prepare(
                         "UPDATE fichefrais SET nbjustificatifs = ?, montantvalide = ?,
                          idetat = 'VA', datemodif = CURRENT_DATE

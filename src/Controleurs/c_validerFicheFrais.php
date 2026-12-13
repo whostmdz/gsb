@@ -1,5 +1,6 @@
 <?php
 
+use Modeles\PdoGsb;
 use Outils\Utilitaires;
 
 // je vérifie le rôle avant de traiter une fiche d'un autre utilisateur
@@ -63,7 +64,7 @@ if ($estPost) {
             }
             $pdo->traiterFicheComptable($idVisiteur, $mois, $action, $_POST);
             $message = match ($action) {
-                'corrigerForfaits' => 'Les quantités ont été corrigées.',
+                'corrigerForfaits' => 'Les frais forfaitisés ont été enregistrés.',
                 'refuserFrais' => 'Le frais a été refusé.',
                 'reporterFrais' => 'Le frais a été reporté au mois suivant.',
                 'enregistrerJustificatifs' => 'Le nombre de justificatifs a été enregistré.',
@@ -90,7 +91,11 @@ if ($moisValide && $idVisiteur !== '') {
     if ($fiche) {
         $lesFraisForfait = $pdo->getLesFraisForfait($idVisiteur, $mois);
         $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $mois);
-        $montantTotal = $pdo->getMontantFicheComptable($idVisiteur, $mois);
+        $baremeKm = $mois >= PdoGsb::DEBUT_BAREME ? PdoGsb::BAREME_KM : [];
+        $montantTotal = $fiche['montantValide'];
+        if ($fiche['idEtat'] === 'CL') {
+            $montantTotal = $pdo->getMontantFicheComptable($idVisiteur, $mois);
+        }
     } elseif ($erreur === '') {
         $erreur = 'Pas de fiche de frais pour ce visiteur ce mois.';
     }
