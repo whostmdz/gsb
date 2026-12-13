@@ -33,3 +33,6 @@ set utilisateur.codea2f = visiteur.codea2f;
 
 
 alter table utilisateur pour le codea2f afin de mettre varchar(8)
+
+ALTER TABLE fichefrais
+ADD COLUMN IF NOT EXISTS vehicule VARCHAR(20) NULL;
