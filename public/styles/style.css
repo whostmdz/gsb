@@ -53,3 +53,9 @@ body {
 code {
   font-size: 80%;
 }
+
+@media print {
+  body {
+    min-height: auto;
+  }
+}

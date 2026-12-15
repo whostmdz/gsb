@@ -1,4 +1,4 @@
-<nav class="gsb-sidebar d-flex flex-column flex-shrink-0 px-3 pt-3 bg-body-tertiary" aria-label="Navigation principale">
+<nav class="gsb-sidebar d-flex d-print-none flex-column flex-shrink-0 px-3 pt-3 bg-body-tertiary" aria-label="Navigation principale">
     <a href="index.php" class="d-block mb-3">
         <img src="./images/logo.jpg" class="gsb-logo img-fluid" alt="Accueil GSB">
     </a>

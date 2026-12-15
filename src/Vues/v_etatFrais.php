@@ -18,6 +18,13 @@
 
 ?>
 <hr>
+<button type="button" class="btn btn-primary mb-3 d-print-none" onclick="window.print()">
+    Imprimer la fiche / Enregistrer en PDF
+</button>
+<p class="d-none d-print-block">
+    GSB — <?= htmlspecialchars($_SESSION['prenom'] . ' ' . $_SESSION['nom']) ?>
+    (<?= htmlspecialchars($idVisiteur) ?>)
+</p>
 <div class="card border-primary mb-4">
     <div class="card-header text-bg-primary">Fiche de frais du mois
         <?php echo $numMois . '-' . $numAnnee ?> : </div>

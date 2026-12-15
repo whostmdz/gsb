@@ -17,8 +17,8 @@
  */
 
 ?>
-<h2>Mes fiches de frais</h2>
-<div class="row">
+<h2 class="d-print-none">Mes fiches de frais</h2>
+<div class="row d-print-none">
     <div class="col-lg-4">
         <h3>Sélectionner un mois : </h3>
     </div>
