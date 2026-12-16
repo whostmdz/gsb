@@ -31,7 +31,7 @@
     <div class="card-body">
         <strong><u>Etat :</u></strong> <?php echo $libEtat ?>
         depuis le <?php echo $dateModif ?> <br>
-        <strong><u>Montant validé :</u></strong> <?php echo $montantValide ?>
+        <strong><u>Montant validé :</u></strong> <?= number_format((float) $montantValide, 2, ',', ' ') ?> €
         <?php if (isset($lesInfosFicheFrais['tarifKm'])) { ?>
             <br>Véhicule déclaré : <?= htmlspecialchars($lesInfosFicheFrais['vehicule']) ?>
             (<?= number_format($lesInfosFicheFrais['tarifKm'], 3, ',') ?> €/km)
@@ -42,24 +42,38 @@
     <div class="card-header bg-info-subtle text-info-emphasis">Eléments forfaitisés</div>
     <div class="table-responsive">
         <table class="table table-bordered mb-0">
-            <tr>
-                <?php
-                foreach ($lesFraisForfait as $unFraisForfait) {
-                    $libelle = $unFraisForfait['libelle']; ?>
-                    <th> <?php echo htmlspecialchars($libelle) ?></th>
-                    <?php
-                }
-                ?>
-            </tr>
-            <tr>
-                <?php
-                foreach ($lesFraisForfait as $unFraisForfait) {
-                    $quantite = $unFraisForfait['quantite']; ?>
-                    <td class="qteForfait"><?php echo $quantite ?> </td>
-                    <?php
-                }
-                ?>
-            </tr>
+            <thead>
+                <tr>
+                    <th>Frais forfaitaires</th>
+                    <th class="text-end">Quantité</th>
+                    <th class="text-end">Montant unitaire</th>
+                    <th class="text-end">Total</th>
+                </tr>
+            </thead>
+            <tbody>
+                <?php foreach ($lesFraisForfait as $frais) {
+                    $decimales = $frais['idfrais'] === 'KM' ? 3 : 2;
+                    ?>
+                    <tr>
+                        <th scope="row"><?= htmlspecialchars($frais['libelle']) ?></th>
+                        <td class="qteForfait text-end"><?= (int) $frais['quantite'] ?></td>
+                        <td class="text-end">
+                            <?php if ($frais['prixUnitaire'] === null) { ?>
+                                —
+                            <?php } else { ?>
+                                <?= number_format($frais['prixUnitaire'], $decimales, ',', ' ') ?> €
+                            <?php } ?>
+                        </td>
+                        <td class="text-end">
+                            <?php if ($frais['total'] === null) { ?>
+                                En attente du tarif
+                            <?php } else { ?>
+                                <?= number_format($frais['total'], 2, ',', ' ') ?> €
+                            <?php } ?>
+                        </td>
+                    </tr>
+                <?php } ?>
+            </tbody>
         </table>
     </div>
 </div>
@@ -71,7 +85,7 @@
             <tr>
                 <th class="date">Date</th>
                 <th class="libelle">Libellé</th>
-                <th class='montant'>Montant</th>
+                <th class="montant text-end">Montant</th>
             </tr>
             <?php
             foreach ($lesFraisHorsForfait as $unFraisHorsForfait) {
@@ -81,7 +95,7 @@
                 <tr>
                     <td><?php echo $date ?></td>
                     <td><?php echo $libelle ?></td>
-                    <td><?php echo $montant ?></td>
+                    <td class="text-end"><?= number_format((float) $montant, 2, ',', ' ') ?> €</td>
                 </tr>
                 <?php
             }

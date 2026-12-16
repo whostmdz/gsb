@@ -35,8 +35,8 @@ switch ($action) {
         $moisASelectionner = $leMois;
         include PATH_VIEWS . 'v_listeMois.php';
         $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $leMois);
-        $lesFraisForfait = $pdo->getLesFraisForfait($idVisiteur, $leMois);
         $lesInfosFicheFrais = $pdo->getLesInfosFicheFrais($idVisiteur, $leMois);
+        $lesFraisForfait = $pdo->getDetailFraisForfait($idVisiteur, $leMois, $lesInfosFicheFrais);
         $numAnnee = substr($leMois, 0, 4);
         $numMois = substr($leMois, 4, 2);
         $libEtat = $lesInfosFicheFrais['libEtat'];

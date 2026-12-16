@@ -552,21 +552,36 @@ class PdoGsb
         return $req->rowCount();
     }
 
+    // je garde le même calcul pour la fiche du visiteur et la validation du comptable
+    public function getDetailFraisForfait($idVisiteur, $mois, $fiche): array
+    {
+        $lesFrais = $this->getLesFraisForfait($idVisiteur, $mois);
+        foreach ($lesFrais as $i => $frais) {
+            $prix = $frais['montant'];
+            if ($frais['idfrais'] === 'KM' && $mois >= self::DEBUT_BAREME) {
+                $prix = $fiche['tarifKm'] ?? null;
+            }
+
+            $lesFrais[$i]['prixUnitaire'] = $prix;
+            if ($prix === null) {
+                $lesFrais[$i]['total'] = $frais['quantite'] > 0 ? null : 0;
+            } else {
+                $lesFrais[$i]['total'] = round($frais['quantite'] * $prix, 2);
+            }
+        }
+        return $lesFrais;
+    }
+
     public function getMontantFicheComptable($idVisiteur, $mois): ?string
     {
         $fiche = $this->getLesInfosFicheFrais($idVisiteur, $mois);
-        $lesFrais = $this->getLesFraisForfait($idVisiteur, $mois);
+        $lesFrais = $this->getDetailFraisForfait($idVisiteur, $mois, $fiche);
         $total = 0;
         foreach ($lesFrais as $frais) {
-            $prix = $frais['montant'];
-            if ($frais['idfrais'] === 'KM' && $mois >= self::DEBUT_BAREME && $frais['quantite'] > 0) {
-                if (!isset($fiche['tarifKm'])) {
-                    return null;
-                }
-                $prix = $fiche['tarifKm'];
+            if ($frais['total'] === null) {
+                return null;
             }
-            // j'arrondi après avoir multiplié pour garder les 3 chiffres du tarif
-            $total += round($frais['quantite'] * $prix, 2);
+            $total += $frais['total'];
         }
 
         $req = $this->connexion->prepare(
