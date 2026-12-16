@@ -15,6 +15,7 @@
  * @link      http://www.reseaucerta.org Contexte « Laboratoire GSB »
  */
 
+use Dompdf\Dompdf;
 use Outils\Utilitaires;
 
 $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
@@ -29,19 +30,67 @@ switch ($action) {
         $moisASelectionner = $lesCles[0];
         include PATH_VIEWS . 'v_listeMois.php';
         break;
+    case 'telechargerPdf':
     case 'voirEtatFrais':
-        $leMois = filter_input(INPUT_POST, 'lstMois', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $lesMois = $pdo->getLesMoisDisponibles($idVisiteur);
-        $moisASelectionner = $leMois;
-        include PATH_VIEWS . 'v_listeMois.php';
-        $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $leMois);
-        $lesInfosFicheFrais = $pdo->getLesInfosFicheFrais($idVisiteur, $leMois);
+        $leMois = $action === 'telechargerPdf'
+            ? filter_input(INPUT_GET, 'mois')
+            : filter_input(INPUT_POST, 'lstMois');
+
+        // je récupère uniquement la fiche du visiteur connecté
+        $lesInfosFicheFrais = false;
+        if (is_string($leMois) && preg_match('/^\d{4}(0[1-9]|1[0-2])$/D', $leMois)) {
+            $lesInfosFicheFrais = $pdo->getLesInfosFicheFrais($idVisiteur, $leMois);
+        }
+        if (!$lesInfosFicheFrais) {
+            http_response_code(404);
+            Utilitaires::ajouterErreur('Aucune fiche de frais pour ce mois.');
+            include PATH_VIEWS . 'v_erreurs.php';
+            break;
+        }
+
+        if ($action === 'voirEtatFrais') {
+            $lesMois = $pdo->getLesMoisDisponibles($idVisiteur);
+            $moisASelectionner = $leMois;
+            include PATH_VIEWS . 'v_listeMois.php';
+        }
+
         $lesFraisForfait = $pdo->getDetailFraisForfait($idVisiteur, $leMois, $lesInfosFicheFrais);
+        $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $leMois);
         $numAnnee = substr($leMois, 0, 4);
         $numMois = substr($leMois, 4, 2);
         $libEtat = $lesInfosFicheFrais['libEtat'];
         $montantValide = $lesInfosFicheFrais['montantValide'];
         $nbJustificatifs = $lesInfosFicheFrais['nbJustificatifs'];
         $dateModif = Utilitaires::dateAnglaisVersFrancais($lesInfosFicheFrais['dateModif']);
+
+        if ($action === 'telechargerPdf') {
+            // je mets le contenu de la vue dans une variable pour Dompdf
+            ob_start();
+            include PATH_VIEWS . 'v_fichePdf.php';
+            $html = ob_get_clean();
+
+            try {
+                $pdf = new Dompdf();
+                $pdf->setPaper('A4');
+                $pdf->loadHtml($html, 'UTF-8');
+                $pdf->render();
+                $contenu = $pdf->output();
+            } catch (Throwable $erreur) {
+                error_log($erreur->getMessage());
+                http_response_code(500);
+                Utilitaires::ajouterErreur('Impossible de générer le PDF. Vous pouvez imprimer la fiche.');
+                include PATH_VIEWS . 'v_erreurs.php';
+                break;
+            }
+
+            // j'enlève le HTML déjà chargé par index.php avant d'envoyer le PDF
+            ob_clean();
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="fiche-frais-' . $leMois . '.pdf"');
+            header('Cache-Control: private, no-store');
+            echo $contenu;
+            exit;
+        }
+
         include PATH_VIEWS . 'v_etatFrais.php';
 }

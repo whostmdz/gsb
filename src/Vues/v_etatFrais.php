@@ -18,8 +18,12 @@
 
 ?>
 <hr>
-<button type="button" class="btn btn-primary mb-3 d-print-none" onclick="window.print()">
-    Imprimer la fiche / Enregistrer en PDF
+<a class="btn btn-primary mb-3 d-print-none"
+   href="index.php?uc=etatFrais&amp;action=telechargerPdf&amp;mois=<?= $numAnnee . $numMois ?>">
+    Télécharger PDF
+</a>
+<button type="button" class="btn btn-outline-primary mb-3 d-print-none" onclick="window.print()">
+    Imprimer la fiche
 </button>
 <p class="d-none d-print-block">
     GSB — <?= htmlspecialchars($_SESSION['prenom'] . ' ' . $_SESSION['nom']) ?>

@@ -29,5 +29,8 @@
         "psr-4": {
             "Sources\\": "tests"
         }
+    },
+    "require": {
+        "dompdf/dompdf": "^3.1"
     }
 }
