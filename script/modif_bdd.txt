@@ -32,7 +32,16 @@ update utilisateur join visiteur on visiteur.idUtilisateur = utilisateur.id
 set utilisateur.codea2f = visiteur.codea2f;
 
 
-alter table utilisateur pour le codea2f afin de mettre varchar(8)
+ALTER TABLE utilisateur
+MODIFY COLUMN codea2f VARCHAR(8) NULL;
 
 ALTER TABLE fichefrais
 ADD COLUMN IF NOT EXISTS vehicule VARCHAR(20) NULL;
+
+INSERT INTO etat (id, libelle)
+VALUES ('MP', 'Mise en paiement')
+ON DUPLICATE KEY UPDATE libelle = 'Mise en paiement';
+
+UPDATE etat
+SET libelle = 'Validée'
+WHERE id = 'VA';

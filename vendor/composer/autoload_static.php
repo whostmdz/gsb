@@ -6,10 +6,17 @@ namespace Composer\Autoload;
 
 class ComposerStaticInitb61b79819ae9165507c7f3b1ebfa76b0
 {
+    public static $files = array (
+        '0174385c3be07e86008907d06ee66531' => __DIR__ . '/..' . '/sabberworm/php-css-parser/src/Rule/Rule.php',
+        '98aea6e41b9cb79b379b10f37ba1f0b7' => __DIR__ . '/..' . '/sabberworm/php-css-parser/src/RuleSet/RuleContainer.php',
+    );
+
     public static $prefixLengthsPsr4 = array (
         'S' =>
         array (
+            'Svg\\' => 4,
             'Sources\\' => 8,
+            'Sabberworm\\CSS\\' => 15,
         ),
         'O' =>
         array (
@@ -18,6 +25,15 @@ class ComposerStaticInitb61b79819ae9165507c7f3b1ebfa76b0
         'M' =>
         array (
             'Modeles\\' => 8,
+            'Masterminds\\' => 12,
+        ),
+        'F' =>
+        array (
+            'FontLib\\' => 8,
+        ),
+        'D' =>
+        array (
+            'Dompdf\\' => 7,
         ),
         'A' =>
         array (
@@ -26,9 +42,17 @@ class ComposerStaticInitb61b79819ae9165507c7f3b1ebfa76b0
     );
 
     public static $prefixDirsPsr4 = array (
+        'Svg\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/dompdf/php-svg-lib/src/Svg',
+        ),
         'Sources\\' =>
         array (
             0 => __DIR__ . '/../..' . '/tests',
+        ),
+        'Sabberworm\\CSS\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/sabberworm/php-css-parser/src',
         ),
         'Outils\\' =>
         array (
@@ -38,6 +62,18 @@ class ComposerStaticInitb61b79819ae9165507c7f3b1ebfa76b0
         array (
             0 => __DIR__ . '/../..' . '/src/Modeles',
         ),
+        'Masterminds\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/masterminds/html5/src',
+        ),
+        'FontLib\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/dompdf/php-font-lib/src/FontLib',
+        ),
+        'Dompdf\\' =>
+        array (
+            0 => __DIR__ . '/..' . '/dompdf/dompdf/src',
+        ),
         'App\\' =>
         array (
             0 => __DIR__ . '/../..' . '/src',
@@ -46,6 +82,7 @@ class ComposerStaticInitb61b79819ae9165507c7f3b1ebfa76b0
 
     public static $classMap = array (
         'Composer\\InstalledVersions' => __DIR__ . '/..' . '/composer/InstalledVersions.php',
+        'Dompdf\\Cpdf' => __DIR__ . '/..' . '/dompdf/dompdf/lib/Cpdf.php',
     );
 
     public static function getInitializer(ClassLoader $loader)
