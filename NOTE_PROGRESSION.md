@@ -89,9 +89,14 @@ dossier `script/modif_bdd.txt`
 - pour la mise en page du pdf j'ai fait une vue a part `v_fichePdf.php`
 - penser a faire un `composer install` a la racine du projet apres le pull pour avoir dompdf
 
-**17/12/2026 - reste a faire**
+**17/12/2026**
 
-- T8, pour l'instant si je clique 3 fois sur télécharger ca me genere 3 fois le pdf. Il faut que je le sauvegarde en dehors de `public` et que je le reutilise si la fiche a pas changé
+- T8, je garde le pdf dans le dossier `pdf` a la racine du projet. Il faut que php puisse écrire dedans
+- a coté du pdf j'ai un fichier txt avec l'empreinte du html de la fiche. Si elle est identique je renvoie directement le pdf, sinon je le refais avec dompdf
+- j'ai testé en téléchargeant 3 fois la meme fiche, dompdf a été appelé une seule fois. J'ai changé le nombre de repas le meme jour et le pdf s'est bien mis a jour au téléchargement suivant
+
+**reste a faire**
+
 - T5, verifier les anciens mdp dans `visiteur` + expliquer le choix d'argon2id et pourquoi on utilise pas md5 ou sha1
 - T3, finir les commentaires des fonctions et regenerer la doc avec phpDocumentor
 - reprendre `script/modif_bdd.txt` pour pouvoir refaire la bdd depuis le debut (mettre le code a2f en varchar(8))

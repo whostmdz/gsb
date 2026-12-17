@@ -70,18 +70,47 @@ switch ($action) {
             include PATH_VIEWS . 'v_fichePdf.php';
             $html = ob_get_clean();
 
+            // je garde un pdf par visiteur et par mois en dehors de public
+            $fiche = dirname(__DIR__, 2) . '/pdf/fiche-' . rawurlencode($idVisiteur) . '-' . $leMois;
+            $empreinte = hash('sha256', $html);
+            $contenu = false;
+
+            // je bloque le fichier texte le temps de vérifier ou de refaire le pdf
+            $version = @fopen($fiche . '.txt', 'c+');
             try {
-                $pdf = new Dompdf();
-                $pdf->setPaper('A4');
-                $pdf->loadHtml($html, 'UTF-8');
-                $pdf->render();
-                $contenu = $pdf->output();
+                $verrouille = $version && flock($version, LOCK_EX);
+                if (!$verrouille) {
+                    error_log("Impossible d'enregistrer les fiches dans le dossier pdf.");
+                } elseif (fgets($version) === $empreinte && is_readable($fiche . '.pdf')) {
+                    $contenu = file_get_contents($fiche . '.pdf');
+                }
+
+                if (!$contenu || !str_ends_with(rtrim($contenu), '%%EOF')) {
+                    $pdf = new Dompdf();
+                    $pdf->setPaper('A4');
+                    $pdf->loadHtml($html, 'UTF-8');
+                    $pdf->render();
+                    $contenu = $pdf->output();
+
+                    // je garde la nouvelle empreinte seulement si le pdf est bien enregistré
+                    if ($verrouille) {
+                        rewind($version);
+                        ftruncate($version, 0);
+                        if (file_put_contents($fiche . '.pdf', $contenu) === strlen($contenu)) {
+                            fwrite($version, $empreinte);
+                        }
+                    }
+                }
             } catch (Throwable $erreur) {
                 error_log($erreur->getMessage());
                 http_response_code(500);
                 Utilitaires::ajouterErreur('Impossible de générer le PDF. Vous pouvez imprimer la fiche.');
                 include PATH_VIEWS . 'v_erreurs.php';
                 break;
+            } finally {
+                if ($version) {
+                    fclose($version);
+                }
             }
 
             // j'enlève le HTML déjà chargé par index.php avant d'envoyer le PDF
