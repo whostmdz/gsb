@@ -62,12 +62,13 @@ if ($estPost) {
             if ($idVisiteur === '') {
                 throw new DomainException('Choisissez un visiteur.');
             }
-            $pdo->traiterFicheComptable($idVisiteur, $mois, $action, $_POST);
+            $donnees = $_POST;
+            $donnees['idFrais'] = $_POST['idFrais'] ?? $_GET['idFrais'] ?? null;
+            $pdo->traiterFicheComptable($idVisiteur, $mois, $action, $donnees);
             $message = match ($action) {
-                'corrigerForfaits' => 'Les frais forfaitisés ont été enregistrés.',
+                'corrigerForfaits', 'enregistrerJustificatifs' => 'Les modifications ont été enregistrées.',
                 'refuserFrais' => 'Le frais a été refusé.',
                 'reporterFrais' => 'Le frais a été reporté au mois suivant.',
-                'enregistrerJustificatifs' => 'Le nombre de justificatifs a été enregistré.',
                 'validerFiche' => 'La fiche de frais a été validée.',
             };
         }
@@ -89,12 +90,14 @@ $fiche = false;
 if ($moisValide && $idVisiteur !== '') {
     $fiche = $pdo->getLesInfosFicheFrais($idVisiteur, $mois);
     if ($fiche) {
-        $lesFraisForfait = $pdo->getLesFraisForfait($idVisiteur, $mois);
+        $lesFraisForfait = $pdo->getDetailFraisForfait($idVisiteur, $mois, $fiche);
         $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $mois);
+        $version = PdoGsb::versionFiche($fiche, $lesFraisForfait, $lesFraisHorsForfait);
         $baremeKm = $mois >= PdoGsb::DEBUT_BAREME ? PdoGsb::BAREME_KM : [];
         $montantTotal = $fiche['montantValide'];
         if ($fiche['idEtat'] === 'CL') {
-            $montantTotal = $pdo->getMontantFicheComptable($idVisiteur, $mois);
+            $montantHorsForfait = $pdo->getMontantHorsForfait($idVisiteur, $mois);
+            $montantTotal = PdoGsb::calculerTotalFiche($lesFraisForfait, $montantHorsForfait);
         }
     } elseif ($erreur === '') {
         $erreur = 'Pas de fiche de frais pour ce visiteur ce mois.';

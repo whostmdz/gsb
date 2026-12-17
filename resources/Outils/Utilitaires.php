@@ -113,7 +113,7 @@ abstract class Utilitaires
      */
     public static function estEntierPositif($valeur): bool
     {
-        return preg_match('/[^0-9]/', $valeur) == 0;
+        return (is_string($valeur) || is_int($valeur)) && preg_match('/^[0-9]+$/D', (string) $valeur) === 1;
     }
 
     /**
@@ -196,7 +196,7 @@ abstract class Utilitaires
      *
      * @param String $dateFrais Date des frais
      * @param String $libelle   Libellé des frais
-     * @param Float  $montant   Montant des frais
+     * @param string $montant   Montant des frais
      *
      * @return null
      */
@@ -216,10 +216,10 @@ abstract class Utilitaires
         if ($libelle == '') {
             self::ajouterErreur('Le champ description ne peut pas être vide');
         }
-        if ($montant == '') {
+        if ($montant === '') {
             self::ajouterErreur('Le champ montant ne peut pas être vide');
-        } elseif (!is_numeric($montant)) {
-            self::ajouterErreur('Le champ montant doit être numérique');
+        } elseif (!preg_match('/^[0-9]{1,8}(?:\.[0-9]{1,2})?$/D', (string) $montant)) {
+            self::ajouterErreur('Saisissez un montant avec deux décimales maximum, par exemple 12,75.');
         }
     }
 

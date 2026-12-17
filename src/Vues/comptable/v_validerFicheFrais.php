@@ -58,7 +58,8 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
     <div class="card border-primary mb-4">
         <div class="card-header text-bg-primary">Éléments forfaitisés</div>
         <div class="card-body">
-            <form method="post" action="index.php?uc=validerFicheFrais">
+            <form method="post" action="index.php?uc=validerFicheFrais" id="ficheComptable">
+                <input type="hidden" name="version" value="<?= $version ?>">
                 <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
                 <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
                 <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
@@ -69,6 +70,7 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
                         </label>
                         <div class="col-sm-6">
                             <input type="number" class="form-control" id="frais-<?= $e($frais['idfrais']) ?>"
+                                   data-tarif="<?= $e($frais['montant']) ?>"
                                    name="lesFrais[<?= $e($frais['idfrais']) ?>]" value="<?= $e($frais['quantite']) ?>"
                                    min="0" max="2147483647" step="1" required <?= !$modifiable ? 'disabled' : '' ?>>
                         </div>
@@ -81,7 +83,7 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
                             <select class="form-select" name="vehicule" id="vehicule" <?= !$modifiable ? 'disabled' : '' ?>>
                                 <option value="">Choisir un véhicule</option>
                                 <?php foreach ($baremeKm as $vehicule => $prix) { ?>
-                                    <option value="<?= $e($vehicule) ?>" <?= $fiche['vehicule'] === $vehicule ? 'selected' : '' ?>>
+                                    <option data-tarif="<?= $e($prix) ?>" value="<?= $e($vehicule) ?>" <?= $fiche['vehicule'] === $vehicule ? 'selected' : '' ?>>
                                         <?= $e($vehicule) ?> · <?= number_format($prix, 3, ',') ?> €/km
                                     </option>
                                 <?php } ?>
@@ -112,16 +114,16 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
                         <td><?= $e(number_format((float) $frais['montant'], 2, ',', ' ')) ?> €</td>
                         <td>
                             <?php if ($modifiable && !$refuse) { ?>
-                                <form method="post" action="index.php?uc=validerFicheFrais" class="d-flex gap-2 flex-wrap">
-                                    <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-                                    <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
-                                    <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
-                                    <input type="hidden" name="idFrais" value="<?= $e($frais['id']) ?>">
-                                    <button type="submit" name="action" value="refuserFrais" class="btn btn-outline-danger btn-sm"
-                                            onclick="return confirm('Refuser ce frais ?')">Refuser</button>
-                                    <button type="submit" name="action" value="reporterFrais" class="btn btn-outline-secondary btn-sm"
-                                            onclick="return confirm('Reporter ce frais au mois suivant ?')">Reporter</button>
-                                </form>
+                                <div class="d-flex gap-2 flex-wrap">
+                                    <button type="submit" form="ficheComptable" name="action" value="refuserFrais"
+                                            formaction="index.php?uc=validerFicheFrais&amp;idFrais=<?= $e($frais['id']) ?>"
+                                            class="btn btn-outline-danger btn-sm"
+                                            onclick="return confirm('Refuser ce frais et enregistrer les modifications ?')">Refuser</button>
+                                    <button type="submit" form="ficheComptable" name="action" value="reporterFrais"
+                                            formaction="index.php?uc=validerFicheFrais&amp;idFrais=<?= $e($frais['id']) ?>"
+                                            class="btn btn-outline-secondary btn-sm"
+                                            onclick="return confirm('Reporter ce frais et enregistrer les modifications ?')">Reporter</button>
+                                </div>
                             <?php } elseif ($refuse) { ?>
                                 <span class="text-danger">Non remboursé</span>
                             <?php } else { ?>—<?php } ?>
@@ -139,28 +141,55 @@ $modifiable = $fiche && $fiche['idEtat'] === 'CL';
     <div class="card border-primary mb-4">
         <div class="card-header text-bg-primary">Justificatifs et validation</div>
         <div class="card-body">
-            <?php if ($montantTotal === null && $modifiable) { ?>
-                <p class="alert alert-warning">Choisissez le véhicule déclaré puis cliquez sur « Corriger » pour calculer le montant.</p>
-            <?php } else { ?>
-                <p>Montant <?= $modifiable ? 'à valider' : 'enregistré' ?> :
-                    <strong><?= $e(number_format((float) $montantTotal, 2, ',', ' ')) ?> €</strong></p>
+            <p>Montant <?= $modifiable ? 'à valider' : 'enregistré' ?> :
+                <strong id="montantFiche" aria-live="polite">
+                    <?= $montantTotal === null ? 'Choisissez le véhicule déclaré.' : number_format((float) $montantTotal, 2, ',', ' ') . ' €' ?>
+                </strong>
+            </p>
+            <label for="nbJustificatifs" class="form-label">Nombre de justificatifs</label>
+            <input type="number" id="nbJustificatifs" name="nbJustificatifs" form="ficheComptable"
+                   class="form-control mb-3" min="0" max="2147483647" step="1"
+                   value="<?= $e($fiche['nbJustificatifs'] ?? 0) ?>" required <?= !$modifiable ? 'disabled' : '' ?>>
+            <?php if ($modifiable) { ?>
+                <button class="btn btn-primary" form="ficheComptable" name="action" value="enregistrerJustificatifs" type="submit">Enregistrer les justificatifs</button>
+                <button class="btn btn-success" form="ficheComptable" name="action" value="validerFiche" type="submit"
+                        onclick="return confirm('Valider définitivement cette fiche de frais ?')">Valider la fiche</button>
+                <button class="btn btn-outline-secondary" type="reset" form="ficheComptable">Réinitialiser</button>
             <?php } ?>
-            <form method="post" action="index.php?uc=validerFicheFrais">
-                <input type="hidden" name="csrf" value="<?= $e($csrf) ?>">
-                <input type="hidden" name="idVisiteur" value="<?= $e($idVisiteur) ?>">
-                <input type="hidden" name="mois" value="<?= $e($moisChoisi) ?>">
-                <label for="nbJustificatifs" class="form-label">Nombre de justificatifs</label>
-                <input type="number" id="nbJustificatifs" name="nbJustificatifs" class="form-control mb-3"
-                       min="0" max="2147483647" step="1" value="<?= $e($fiche['nbJustificatifs'] ?? 0) ?>"
-                       required <?= !$modifiable ? 'disabled' : '' ?>>
-                <?php if ($modifiable) { ?>
-                    <button class="btn btn-primary" name="action" value="enregistrerJustificatifs" type="submit">Enregistrer les justificatifs</button>
-                    <button class="btn btn-success" name="action" value="validerFiche" type="submit"
-                            <?= $montantTotal === null ? 'disabled' : '' ?>
-                            onclick="return confirm('Valider définitivement cette fiche de frais ?')">Valider la fiche</button>
-                    <button class="btn btn-outline-secondary" type="reset">Réinitialiser</button>
-                <?php } ?>
-            </form>
         </div>
     </div>
+<?php } ?>
+
+<?php if ($modifiable) { ?>
+<script>
+    // L'aperçu suit la saisie. Le montant enregistré est recalculé en PHP.
+    const fiche = document.getElementById('ficheComptable');
+    const vehicule = document.getElementById('vehicule');
+    const montant = document.getElementById('montantFiche');
+    const valider = document.querySelector('button[value="validerFiche"]');
+
+    function afficherMontant() {
+        let centimes = <?= (int) round($montantHorsForfait * 100) ?>;
+        for (const champ of fiche.querySelectorAll('input[data-tarif]')) {
+            let tarif = champ.dataset.tarif;
+            if (champ.id === 'frais-KM' && vehicule) {
+                tarif = vehicule.selectedOptions[0].dataset.tarif;
+            }
+            if (!champ.validity.valid || (!tarif && champ.valueAsNumber > 0)) {
+                montant.textContent = champ.validity.valid ? 'Choisissez le véhicule déclaré.' : 'Vérifiez les quantités.';
+                valider.disabled = true;
+                return;
+            }
+            // Les tarifs kilométriques ont trois décimales.
+            const milliemes = Math.round(Number(tarif || 0) * 1000);
+            centimes += Math.round(champ.valueAsNumber * milliemes / 10);
+        }
+        montant.textContent = (centimes / 100).toLocaleString('fr-FR', {style: 'currency', currency: 'EUR'});
+        valider.disabled = false;
+    }
+
+    fiche.addEventListener('input', afficherMontant);
+    fiche.addEventListener('reset', () => setTimeout(afficherMontant, 0));
+    afficherMontant();
+</script>
 <?php } ?>

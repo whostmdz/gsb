@@ -129,7 +129,7 @@ class PdoGsb
         $requetePrepare = $this->connexion->prepare(
             'SELECT * FROM lignefraishorsforfait '
             . 'WHERE lignefraishorsforfait.idvisiteur = :unIdVisiteur '
-            . 'AND lignefraishorsforfait.mois = :unMois'
+            . 'AND lignefraishorsforfait.mois = :unMois ORDER BY lignefraishorsforfait.id'
         );
         $requetePrepare->bindParam(':unIdVisiteur', $idVisiteur, PDO::PARAM_STR);
         $requetePrepare->bindParam(':unMois', $mois, PDO::PARAM_STR);
@@ -210,35 +210,73 @@ class PdoGsb
         return $requetePrepare->fetchAll();
     }
 
-    /**
-     * Met à jour la table ligneFraisForfait
-     * Met à jour la table ligneFraisForfait pour un visiteur et
-     * un mois donné en enregistrant les nouveaux montants
-     *
-     * @param String $idVisiteur ID du visiteur
-     * @param String $mois       Mois sous la forme aaaamm
-     * @param Array  $lesFrais   tableau associatif de clé idFrais et
-     *                           de valeur la quantité pour ce frais
-     *
-     * @return null
-     */
+    // Une ancienne page ouverte dans un autre onglet ne doit pas écraser la dernière saisie.
+    public static function versionFiche($fiche, $forfaits, $horsForfait): string
+    {
+        return hash('sha256', serialize([$fiche, $forfaits, $horsForfait]));
+    }
+
+    private function verrouillerFiche($idVisiteur, $mois, $etatAttendu, $version): void
+    {
+        $req = $this->connexion->prepare(
+            'SELECT idetat FROM fichefrais WHERE idvisiteur = ? AND mois = ? FOR UPDATE'
+        );
+        $req->execute([$idVisiteur, $mois]);
+        if ($req->fetchColumn() !== $etatAttendu) {
+            throw new \DomainException("L'état de cette fiche ne permet plus sa modification.");
+        }
+        if ($version !== null) {
+            $fiche = $this->getLesInfosFicheFrais($idVisiteur, $mois);
+            $versionActuelle = self::versionFiche(
+                $fiche,
+                $this->getDetailFraisForfait($idVisiteur, $mois, $fiche),
+                $this->getLesFraisHorsForfait($idVisiteur, $mois)
+            );
+            if ($version !== $versionActuelle) {
+                throw new \DomainException('La fiche a changé depuis son affichage. Vérifiez les données avant de recommencer.');
+            }
+        }
+    }
+
+    public function enregistrerSaisieVisiteur($idVisiteur, $mois, $forfaits, $horsForfait, $version): void
+    {
+        $this->connexion->beginTransaction();
+        try {
+            $this->verrouillerFiche($idVisiteur, $mois, 'CR', $version);
+            if ($forfaits !== null) {
+                $this->majFraisForfait($idVisiteur, $mois, $forfaits);
+            }
+            if ($horsForfait !== null) {
+                $this->creeNouveauFraisHorsForfait(
+                    $idVisiteur, $mois, $horsForfait['libelle'], $horsForfait['date'], $horsForfait['montant']
+                );
+            }
+            $this->connexion->commit();
+        } catch (\Throwable $e) {
+            if ($this->connexion->inTransaction()) {
+                $this->connexion->rollBack();
+            }
+            throw $e;
+        }
+    }
+
     public function majFraisForfait($idVisiteur, $mois, $lesFrais): void
     {
-        $lesCles = array_keys($lesFrais);
-        foreach ($lesCles as $unIdFrais) {
-            $qte = $lesFrais[$unIdFrais];
-            $requetePrepare = $this->connexion->prepare(
-                'UPDATE lignefraisforfait '
-                . 'SET lignefraisforfait.quantite = :uneQte '
-                . 'WHERE lignefraisforfait.idvisiteur = :unIdVisiteur '
-                . 'AND lignefraisforfait.mois = :unMois '
-                . 'AND lignefraisforfait.idfraisforfait = :idFrais'
-            );
-            $requetePrepare->bindParam(':uneQte', $qte, PDO::PARAM_INT);
-            $requetePrepare->bindParam(':unIdVisiteur', $idVisiteur, PDO::PARAM_STR);
-            $requetePrepare->bindParam(':unMois', $mois, PDO::PARAM_STR);
-            $requetePrepare->bindParam(':idFrais', $unIdFrais, PDO::PARAM_STR);
-            $requetePrepare->execute();
+        $attendus = array_column($this->getLesFraisForfait($idVisiteur, $mois), 'idfrais');
+        if (!is_array($lesFrais) || count($lesFrais) !== count($attendus)) {
+            throw new \DomainException('Les quantités sont incomplètes.');
+        }
+        foreach ($attendus as $idFrais) {
+            $quantite = $lesFrais[$idFrais] ?? null;
+            if (!Utilitaires::estEntierPositif($quantite) || $quantite > 2147483647) {
+                throw new \DomainException('Les quantités doivent être des entiers positifs ou nuls.');
+            }
+        }
+        $req = $this->connexion->prepare(
+            'UPDATE lignefraisforfait SET quantite = ? WHERE idvisiteur = ? AND mois = ? AND idfraisforfait = ?'
+        );
+        foreach ($lesFrais as $idFrais => $quantite) {
+            $req->execute([(int) $quantite, $idVisiteur, $mois, $idFrais]);
         }
     }
 
@@ -300,9 +338,9 @@ class PdoGsb
      *
      * @param String $idVisiteur ID du visiteur
      *
-     * @return le mois sous la forme aaaamm
+     * @return string|null Mois au format aaaamm ou null lors de la première saisie
      */
-    public function dernierMoisSaisi($idVisiteur): string
+    public function dernierMoisSaisi($idVisiteur): ?string
     {
         $requetePrepare = $this->connexion->prepare(
             'SELECT MAX(mois) as dernierMois '
@@ -331,31 +369,42 @@ class PdoGsb
      */
     public function creeNouvellesLignesFrais($idVisiteur, $mois): void
     {
-        $dernierMois = $this->dernierMoisSaisi($idVisiteur);
-        $laDerniereFiche = $this->getLesInfosFicheFrais($idVisiteur, $dernierMois);
-        if ($laDerniereFiche['idEtat'] == 'CR') {
-            $this->majEtatFicheFrais($idVisiteur, $dernierMois, 'CL');
+        $this->connexion->beginTransaction();
+        try {
+            $req = $this->connexion->prepare('SELECT id FROM visiteur WHERE id = ? FOR UPDATE');
+            $req->execute([$idVisiteur]);
+            $dernierMois = $this->dernierMoisSaisi($idVisiteur);
+            if ($dernierMois !== null && $dernierMois < $mois) {
+                $req = $this->connexion->prepare(
+                    "UPDATE fichefrais SET idetat = 'CL', datemodif = CURRENT_DATE
+                     WHERE idvisiteur = ? AND mois = ? AND idetat = 'CR'"
+                );
+                $req->execute([$idVisiteur, $dernierMois]);
+            }
+            if ($this->estPremierFraisMois($idVisiteur, $mois)) {
+                $this->creerFicheVide($idVisiteur, $mois);
+            }
+            $this->connexion->commit();
+        } catch (\Throwable $e) {
+            if ($this->connexion->inTransaction()) {
+                $this->connexion->rollBack();
+            }
+            throw $e;
         }
-        $requetePrepare = $this->connexion->prepare(
-            'INSERT INTO fichefrais (idvisiteur,mois,nbjustificatifs,'
-            . 'montantvalide,datemodif,idetat) '
-            . "VALUES (:unIdVisiteur,:unMois,0,0,now(),'CR')"
+    }
+
+    private function creerFicheVide($idVisiteur, $mois): void
+    {
+        $req = $this->connexion->prepare(
+            "INSERT INTO fichefrais (idvisiteur, mois, nbjustificatifs, montantvalide, datemodif, idetat)
+             VALUES (?, ?, 0, 0, CURRENT_DATE, 'CR')"
         );
-        $requetePrepare->bindParam(':unIdVisiteur', $idVisiteur, PDO::PARAM_STR);
-        $requetePrepare->bindParam(':unMois', $mois, PDO::PARAM_STR);
-        $requetePrepare->execute();
-        $lesIdFrais = $this->getLesIdFrais();
-        foreach ($lesIdFrais as $unIdFrais) {
-            $requetePrepare = $this->connexion->prepare(
-                'INSERT INTO lignefraisforfait (idvisiteur,mois,'
-                . 'idfraisforfait,quantite) '
-                . 'VALUES(:unIdVisiteur, :unMois, :idFrais, 0)'
-            );
-            $requetePrepare->bindParam(':unIdVisiteur', $idVisiteur, PDO::PARAM_STR);
-            $requetePrepare->bindParam(':unMois', $mois, PDO::PARAM_STR);
-            $requetePrepare->bindParam(':idFrais', $unIdFrais['idfrais'], PDO::PARAM_STR);
-            $requetePrepare->execute();
-        }
+        $req->execute([$idVisiteur, $mois]);
+        $req = $this->connexion->prepare(
+            'INSERT INTO lignefraisforfait (idvisiteur, mois, idfraisforfait, quantite)
+             SELECT ?, ?, id, 0 FROM fraisforfait'
+        );
+        $req->execute([$idVisiteur, $mois]);
     }
 
     /**
@@ -382,7 +431,7 @@ class PdoGsb
         $requetePrepare->bindParam(':unMois', $mois, PDO::PARAM_STR);
         $requetePrepare->bindParam(':unLibelle', $libelle, PDO::PARAM_STR);
         $requetePrepare->bindParam(':uneDateFr', $dateFr, PDO::PARAM_STR);
-        $requetePrepare->bindParam(':unMontant', $montant, PDO::PARAM_INT);
+        $requetePrepare->bindValue(':unMontant', $montant, PDO::PARAM_STR);
         $requetePrepare->execute();
     }
 
@@ -576,7 +625,12 @@ class PdoGsb
     {
         $fiche = $this->getLesInfosFicheFrais($idVisiteur, $mois);
         $lesFrais = $this->getDetailFraisForfait($idVisiteur, $mois, $fiche);
-        $total = 0;
+        return self::calculerTotalFiche($lesFrais, $this->getMontantHorsForfait($idVisiteur, $mois));
+    }
+
+    public static function calculerTotalFiche(array $lesFrais, string $montantHorsForfait): ?string
+    {
+        $total = (float) $montantHorsForfait;
         foreach ($lesFrais as $frais) {
             if ($frais['total'] === null) {
                 return null;
@@ -584,14 +638,18 @@ class PdoGsb
             $total += $frais['total'];
         }
 
+        return number_format($total, 2, '.', '');
+    }
+
+    public function getMontantHorsForfait($idVisiteur, $mois): string
+    {
         $req = $this->connexion->prepare(
             "SELECT COALESCE(SUM(montant), 0) FROM lignefraishorsforfait
              WHERE idvisiteur = ? AND mois = ?
              AND COALESCE(libelle, '') NOT LIKE 'REFUSE :%'"
         );
         $req->execute([$idVisiteur, $mois]);
-        $total += $req->fetchColumn();
-        return number_format($total, 2, '.', '');
+        return (string) $req->fetchColumn();
     }
 
     // je verrouille la fiche pendant les modifications pour éviter deux validations simultanées
@@ -599,42 +657,35 @@ class PdoGsb
     {
         $this->connexion->beginTransaction();
         try {
-            $req = $this->connexion->prepare(
-                'SELECT idetat FROM fichefrais WHERE idvisiteur = ? AND mois = ? FOR UPDATE'
-            );
-            $req->execute([$idVisiteur, $mois]);
-            if ($req->fetchColumn() !== 'CL') {
-                throw new \DomainException('Seule une fiche clôturée peut être modifiée ou validée.');
+            $this->verrouillerFiche($idVisiteur, $mois, 'CL', $donnees['version'] ?? null);
+
+            // je sauvegarde les valeurs du formulaire avant de calculer le remboursement
+            if ($action === 'corrigerForfaits' || array_key_exists('lesFrais', $donnees)) {
+                $this->majFraisForfait($idVisiteur, $mois, $donnees['lesFrais'] ?? []);
+            }
+            if ($mois >= self::DEBUT_BAREME && array_key_exists('vehicule', $donnees)) {
+                $vehicule = $donnees['vehicule'];
+                if ($vehicule === '') {
+                    $vehicule = null;
+                } elseif (!is_string($vehicule) || !isset(self::BAREME_KM[$vehicule])) {
+                    throw new \DomainException('Véhicule incorrect.');
+                }
+                $req = $this->connexion->prepare(
+                    'UPDATE fichefrais SET vehicule = ? WHERE idvisiteur = ? AND mois = ?'
+                );
+                $req->execute([$vehicule, $idVisiteur, $mois]);
+            }
+            if (isset($donnees['nbJustificatifs']) || in_array($action, ['enregistrerJustificatifs', 'validerFiche'], true)) {
+                $nb = $donnees['nbJustificatifs'] ?? null;
+                if (!Utilitaires::estEntierPositif($nb) || $nb > 2147483647) {
+                    throw new \DomainException('Le nombre de justificatifs doit être un entier positif ou nul.');
+                }
+                $this->majNbJustificatifs($idVisiteur, $mois, $nb);
             }
 
             switch ($action) {
                 case 'corrigerForfaits':
-                    $attendus = array_column($this->getLesFraisForfait($idVisiteur, $mois), 'idfrais');
-                    $frais = $donnees['lesFrais'] ?? [];
-                    if (!is_array($frais) || count($frais) !== count($attendus)) {
-                        throw new \DomainException('Les quantités sont incomplètes.');
-                    }
-                    foreach ($attendus as $idFrais) {
-                        if (!isset($frais[$idFrais]) || filter_var(
-                            $frais[$idFrais], FILTER_VALIDATE_INT,
-                            ['options' => ['min_range' => 0, 'max_range' => 2147483647]]
-                        ) === false) {
-                            throw new \DomainException('Les quantités doivent être des entiers positifs ou nuls.');
-                        }
-                    }
-                    if ($mois >= self::DEBUT_BAREME && array_key_exists('vehicule', $donnees)) {
-                        $vehicule = $donnees['vehicule'];
-                        if ($vehicule === '') {
-                            $vehicule = null;
-                        } elseif (!is_string($vehicule) || !isset(self::BAREME_KM[$vehicule])) {
-                            throw new \DomainException('Véhicule incorrect.');
-                        }
-                        $req = $this->connexion->prepare(
-                            'UPDATE fichefrais SET vehicule = ? WHERE idvisiteur = ? AND mois = ?'
-                        );
-                        $req->execute([$vehicule, $idVisiteur, $mois]);
-                    }
-                    $this->majFraisForfait($idVisiteur, $mois, $frais);
+                case 'enregistrerJustificatifs':
                     break;
 
                 case 'refuserFrais':
@@ -671,17 +722,7 @@ class PdoGsb
                         $req->execute([$idVisiteur, $moisSuivant]);
                         $etat = $req->fetchColumn();
                         if ($etat === false) {
-                            // je crée la fiche suivante sans toucher aux autres fiches du visiteur
-                            $req = $this->connexion->prepare(
-                                "INSERT INTO fichefrais (idvisiteur, mois, nbjustificatifs, montantvalide, datemodif, idetat)
-                                 VALUES (?, ?, 0, 0, CURRENT_DATE, 'CR')"
-                            );
-                            $req->execute([$idVisiteur, $moisSuivant]);
-                            $req = $this->connexion->prepare(
-                                'INSERT INTO lignefraisforfait (idvisiteur, mois, idfraisforfait, quantite)
-                                 SELECT ?, ?, id, 0 FROM fraisforfait'
-                            );
-                            $req->execute([$idVisiteur, $moisSuivant]);
+                            $this->creerFicheVide($idVisiteur, $moisSuivant);
                         } elseif (!in_array($etat, ['CR', 'CL'], true)) {
                             throw new \DomainException('La fiche du mois suivant est déjà validée ou remboursée.');
                         }
@@ -692,27 +733,17 @@ class PdoGsb
                     }
                     break;
 
-                case 'enregistrerJustificatifs':
                 case 'validerFiche':
-                    $nb = filter_var($donnees['nbJustificatifs'] ?? null, FILTER_VALIDATE_INT,
-                        ['options' => ['min_range' => 0, 'max_range' => 2147483647]]);
-                    if ($nb === false) {
-                        throw new \DomainException('Le nombre de justificatifs doit être un entier positif ou nul.');
-                    }
-                    if ($action === 'enregistrerJustificatifs') {
-                        $this->majNbJustificatifs($idVisiteur, $mois, $nb);
-                        break;
-                    }
                     $montant = $this->getMontantFicheComptable($idVisiteur, $mois);
                     if ($montant === null) {
-                        throw new \DomainException('Enregistrez le véhicule déclaré avant de valider la fiche.');
+                        throw new \DomainException('Choisissez le véhicule déclaré avant de valider la fiche.');
                     }
                     $req = $this->connexion->prepare(
-                        "UPDATE fichefrais SET nbjustificatifs = ?, montantvalide = ?,
+                        "UPDATE fichefrais SET montantvalide = ?,
                          idetat = 'VA', datemodif = CURRENT_DATE
                          WHERE idvisiteur = ? AND mois = ? AND idetat = 'CL'"
                     );
-                    $req->execute([$nb, $montant, $idVisiteur, $mois]);
+                    $req->execute([$montant, $idVisiteur, $mois]);
                     break;
 
                 default:

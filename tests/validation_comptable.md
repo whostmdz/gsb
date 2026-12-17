@@ -31,3 +31,11 @@ Le dump historique utilisait VA pour « Validée et mise en paiement ». Le cont
 - Mettre en paiement puis confirmer le remboursement. Vérifier les états MP puis RB, la date de modification et la disparition de la fiche de la liste à traiter.
 - Vérifier le refus du remboursement direct depuis VA, du double envoi de la même transition et d’une action sans jeton de formulaire.
 - Vérifier que le lien direct est interdit au visiteur et que sa consultation personnelle affiche le remboursement.
+
+## Sauvegarde des montants
+
+- Sur une fiche de test vide, saisir 3 repas et un parking à 12,75 € puis cliquer directement sur « Ajouter et enregistrer la fiche ». Rouvrir la fiche et vérifier les 3 repas et les 12,75 €. Actualiser, le parking doit apparaître une seule fois.
+- Modifier les quantités et saisir un montant à trois décimales. Vérifier le message d'erreur, les champs conservés et l'absence de modification en base. Corriger le montant avec un point puis enregistrer.
+- Ouvrir la même fiche dans deux onglets. Enregistrer une correction dans le premier puis soumettre le second. Vérifier que la première correction est conservée.
+- Sur une fiche clôturée depuis septembre 2026 avec uniquement un parking à 12,75 € et 3 repas à 25 €, passer à 4 repas, saisir 5 km, choisir Diesel 4 CV et saisir 1 justificatif. L'aperçu doit indiquer 115,40 €.
+- Cliquer directement sur « Valider la fiche ». Retrouver 4 repas, 5 km et 1 justificatif après réouverture. Vérifier les 115,40 € dans le suivi du paiement, la consultation visiteur et le PDF.

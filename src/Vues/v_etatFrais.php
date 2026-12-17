@@ -35,7 +35,12 @@
     <div class="card-body">
         <strong><u>Etat :</u></strong> <?php echo $libEtat ?>
         depuis le <?php echo $dateModif ?> <br>
-        <strong><u>Montant validé :</u></strong> <?= number_format((float) $montantValide, 2, ',', ' ') ?> €
+        <?php if ($enAttente) { ?>
+            <strong>Montant provisoire</strong>
+            <?= $montantProvisoire === null ? 'En attente du tarif kilométrique' : number_format($montantProvisoire, 2, ',', ' ') . ' €' ?>
+        <?php } else { ?>
+            <strong><u>Montant validé :</u></strong> <?= number_format((float) $montantValide, 2, ',', ' ') ?> €
+        <?php } ?>
         <?php if (isset($lesInfosFicheFrais['tarifKm'])) { ?>
             <br>Véhicule déclaré : <?= htmlspecialchars($lesInfosFicheFrais['vehicule']) ?>
             (<?= number_format($lesInfosFicheFrais['tarifKm'], 3, ',') ?> €/km)

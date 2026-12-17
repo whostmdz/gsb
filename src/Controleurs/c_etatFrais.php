@@ -16,6 +16,7 @@
  */
 
 use Dompdf\Dompdf;
+use Modeles\PdoGsb;
 use Outils\Utilitaires;
 
 $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
@@ -92,5 +93,11 @@ switch ($action) {
             exit;
         }
 
+        $enAttente = in_array($lesInfosFicheFrais['idEtat'], ['CR', 'CL'], true);
+        if ($enAttente) {
+            $montantProvisoire = PdoGsb::calculerTotalFiche(
+                $lesFraisForfait, $pdo->getMontantHorsForfait($idVisiteur, $leMois)
+            );
+        }
         include PATH_VIEWS . 'v_etatFrais.php';
 }

@@ -62,26 +62,30 @@
 <div class="row">
     <h3>Nouvel élément hors forfait</h3>
     <div class="col-lg-4">
-        <form action="index.php?uc=gererFrais&action=validerCreationFrais"
-              method="post" role="form">
+        <fieldset>
             <div class="mb-3">
                 <label class="form-label" for="txtDateHF">Date (jj/mm/aaaa): </label>
-                <input type="date" id="txtDateHF" name="dateFrais"
-                       class="form-control">
+                <input type="date" id="txtDateHF" name="dateFrais" form="ficheVisiteur"
+                       class="form-control" value="<?= htmlspecialchars($dateSaisie) ?>">
             </div>
             <div class="mb-3">
                 <label class="form-label" for="txtLibelleHF">Libellé</label>
-                <input type="text" id="txtLibelleHF" name="libelle" class="form-control">
+                <input type="text" id="txtLibelleHF" name="libelle" form="ficheVisiteur"
+                       class="form-control" maxlength="100" value="<?= htmlspecialchars($libelleSaisi) ?>">
             </div>
             <div class="mb-3">
                 <label class="form-label" for="txtMontantHF">Montant : </label>
                 <div class="input-group">
                     <span class="input-group-text">€</span>
-                    <input type="text" id="txtMontantHF" name="montant" class="form-control" value="">
+                    <input type="text" id="txtMontantHF" name="montant" form="ficheVisiteur" inputmode="decimal"
+                           class="form-control" value="<?= htmlspecialchars($montantSaisi) ?>">
                 </div>
             </div>
-            <button class="btn btn-success" type="submit">Ajouter</button>
-            <button class="btn btn-danger" type="reset">Effacer</button>
-        </form>
+            <button class="btn btn-success" type="submit" form="ficheVisiteur"
+                    formaction="index.php?uc=gererFrais&amp;action=validerCreationFrais">
+                Ajouter et enregistrer la fiche
+            </button>
+            <button class="btn btn-danger" type="reset" form="ficheVisiteur">Réinitialiser</button>
+        </fieldset>
     </div>
 </div>

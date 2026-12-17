@@ -15,6 +15,7 @@
  * @link      http://www.reseaucerta.org Contexte « Laboratoire GSB »
  */
 
+use Modeles\PdoGsb;
 use Outils\Utilitaires;
 
 $idVisiteur = $_SESSION['idVisiteur'];
@@ -22,57 +23,70 @@ $mois = Utilitaires::getMois(date('d/m/Y'));
 $numAnnee = substr($mois, 0, 4);
 $numMois = substr($mois, 4, 2);
 $action = filter_input(INPUT_GET, 'action', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-// je ne laisse plus modifier une fiche qui a été clôturée
+$message = $_SESSION['message_frais'] ?? '';
+unset($_SESSION['message_frais']);
+
 $fiche = $pdo->getLesInfosFicheFrais($idVisiteur, $mois);
-if ($fiche && $fiche['idEtat'] !== 'CR' && $action !== 'saisirFrais') {
-    Utilitaires::ajouterErreur('Cette fiche est clôturée, vous ne pouvez plus la modifier.');
+if (!$fiche && $action === 'saisirFrais') {
+    $pdo->creeNouvellesLignesFrais($idVisiteur, $mois);
+    $fiche = $pdo->getLesInfosFicheFrais($idVisiteur, $mois);
+}
+if (!$fiche || $fiche['idEtat'] !== 'CR') {
+    Utilitaires::ajouterErreur($fiche ? 'Cette fiche est clôturée.' : 'Aucune fiche de frais pour ce mois.');
     include PATH_VIEWS . 'v_erreurs.php';
     return;
 }
-if (!$fiche && $action !== 'saisirFrais') {
-    Utilitaires::ajouterErreur('Aucune fiche de frais pour ce mois.');
-    include PATH_VIEWS . 'v_erreurs.php';
-    return;
+
+$dateSaisie = '';
+$libelleSaisi = '';
+$montantSaisi = '';
+if ($action === 'supprimerFrais') {
+    $idFrais = filter_input(INPUT_GET, 'idFrais', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
+    $pdo->supprimerFraisHorsForfaitVisiteur($idFrais, $idVisiteur, $mois);
 }
-switch ($action) {
-    case 'saisirFrais':
-        if ($pdo->estPremierFraisMois($idVisiteur, $mois)) {
-            $pdo->creeNouvellesLignesFrais($idVisiteur, $mois);
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array($action, ['validerMajFraisForfait', 'validerCreationFrais'], true)) {
+    $dateSaisie = trim((string) filter_input(INPUT_POST, 'dateFrais'));
+    $libelleSaisi = trim((string) filter_input(INPUT_POST, 'libelle'));
+    $montantSaisi = trim((string) filter_input(INPUT_POST, 'montant'));
+    $horsForfait = null;
+    if ($action === 'validerCreationFrais' || $dateSaisie !== '' || $libelleSaisi !== '' || $montantSaisi !== '') {
+        $date = $dateSaisie === '' ? '' : Utilitaires::dateAnglaisVersFrancais($dateSaisie);
+        $montant = str_replace(',', '.', $montantSaisi);
+        Utilitaires::valideInfosFrais($date, $libelleSaisi, $montant);
+        $horsForfait = ['date' => $date, 'libelle' => $libelleSaisi, 'montant' => $montant];
+    }
+    if (isset($_POST['mois']) && $_POST['mois'] !== $mois) {
+        Utilitaires::ajouterErreur('Le mois a changé. Rechargez la fiche avant de saisir vos frais.');
+    }
+    if (Utilitaires::nbErreurs() === 0) {
+        try {
+            $forfaits = $_POST['lesFrais'] ?? null;
+            if ($action === 'validerMajFraisForfait' && $forfaits === null) {
+                throw new DomainException('Les quantités sont manquantes.');
+            }
+            $pdo->enregistrerSaisieVisiteur($idVisiteur, $mois, $forfaits, $horsForfait, $_POST['version'] ?? null);
+            $_SESSION['message_frais'] = "Fiche de $numMois/$numAnnee enregistrée.";
+            header('Location: index.php?uc=gererFrais&action=saisirFrais', true, 303);
+            exit;
+        } catch (DomainException $e) {
+            Utilitaires::ajouterErreur($e->getMessage());
+        } catch (PDOException $e) {
+            error_log($e->getMessage());
+            Utilitaires::ajouterErreur("La fiche n'a pas été enregistrée. Réessayez.");
         }
-        break;
-    case 'validerMajFraisForfait':
-        $lesFrais = filter_input(INPUT_POST, 'lesFrais', FILTER_DEFAULT, FILTER_FORCE_ARRAY);
-        if (Utilitaires::lesQteFraisValides($lesFrais)) {
-            $pdo->majFraisForfait($idVisiteur, $mois, $lesFrais);
-        } else {
-            Utilitaires::ajouterErreur('Les valeurs des frais doivent être numériques');
-            include PATH_VIEWS . 'v_erreurs.php';
-        }
-        break;
-    case 'validerCreationFrais':
-        $dateFrais = Utilitaires::dateAnglaisVersFrancais(
-            filter_input(INPUT_POST, 'dateFrais', FILTER_SANITIZE_FULL_SPECIAL_CHARS)
-        );
-        $libelle = filter_input(INPUT_POST, 'libelle', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $montant = filter_input(INPUT_POST, 'montant', FILTER_VALIDATE_FLOAT);
-        Utilitaires::valideInfosFrais($dateFrais, $libelle, $montant);
-        if (Utilitaires::nbErreurs() != 0) {
-            include PATH_VIEWS . 'v_erreurs.php';
-        } else {
-            $pdo->creeNouveauFraisHorsForfait($idVisiteur, $mois, $libelle, $dateFrais, $montant);
-        }
-        break;
-    case 'supprimerFrais':
-        $idFrais = filter_input(INPUT_GET, 'idFrais', FILTER_SANITIZE_FULL_SPECIAL_CHARS);
-        $pdo->supprimerFraisHorsForfaitVisiteur($idFrais, $idVisiteur, $mois);
-        break;
+    }
 }
-if ($fiche && $fiche['idEtat'] !== 'CR') {
-    Utilitaires::ajouterErreur('Cette fiche est clôturée. Consultez-la dans vos fiches de frais.');
-    include PATH_VIEWS . 'v_erreurs.php';
-    return;
-}
+
 $lesFraisHorsForfait = $pdo->getLesFraisHorsForfait($idVisiteur, $mois);
-$lesFraisForfait = $pdo->getLesFraisForfait($idVisiteur, $mois);
+$lesFraisForfait = $pdo->getDetailFraisForfait($idVisiteur, $mois, $fiche);
+$version = PdoGsb::versionFiche($fiche, $lesFraisForfait, $lesFraisHorsForfait);
+$quantitesSaisies = [];
+if (Utilitaires::nbErreurs() > 0) {
+    if (($_POST['version'] ?? $version) === $version && is_array($_POST['lesFrais'] ?? null)) {
+        $quantitesSaisies = $_POST['lesFrais'];
+    }
+    include PATH_VIEWS . 'v_erreurs.php';
+}
 require PATH_VIEWS . 'v_listeFraisForfait.php';
 require PATH_VIEWS . 'v_listeFraisHorsForfait.php';
