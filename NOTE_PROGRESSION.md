@@ -23,8 +23,76 @@ et [migration de v4 à v5](https://getbootstrap.com/docs/5.3/migration/).
 Le dossier `docs/` contient la documentation PHP générée ; il n'est pas utilisé
 pour l'interface de l'application et n'a pas été régénéré.
 
+**04/11/2026**
+
+- ajout sidebar + nom prenom du visiteur en bas a gauche
+- modif du css pour le footer
+
+**12/11/2026**
+
 - Script pour les mots de passe hashés avec argon2id fini.
 dossier `script/migrer_mdp.php`
 
+**21/11/2026**
+
 - Script pour créer une table utilisateur pour une seule connexion et une gestion claire des rôles + migration de la table
 dossier `script/modif_bdd.txt`
+
+**25 et 26/11/2026**
+
+- ajout de l'a2f par mail dans `c_connexion.php`
+- modif de la bdd + ajout d'un utilisateur comptable
+- pour la connexion je recupere les infos dans la table `utilisateur` vu que le visiteur et le comptable ont la meme page de connexion
+
+**01/12/2026**
+
+- fix accueil comptable, j'avais bien le role comptable en session mais ca m'affichait quand meme l'accueil du visiteur
+- modif de la sidebar en fonction du role
+- ajout du fichier `whatILearned.txt` pour m'y retrouver dans le mvc pour l'exam
+
+**02/12/2026**
+
+- ajout limite de temps pour le code a2f (5min) + limite de tentatives
+- au bout de 3 erreurs je detruis la session et on revient a la page de connexion
+
+**07/12/2026**
+
+- modif css espace comptable en orange
+- ajout validation fiche de frais dans `c_validerFicheFrais.php`
+- choix du visiteur + du mois, possibilité de corriger les quantités et de refuser ou reporter un frais hors forfait au mois suivant
+- si je refuse un frais je garde la ligne dans la bdd et je rajoute `REFUSE :` devant le libellé. Du coup il apparait toujours sur la fiche mais je le compte plus dans le montant a rembourser
+
+**10/12/2026**
+
+- ajout du script `script/cloturer_fiches.php` pour cloturer les fiches du mois precedent
+- ajout enregistrement du nombre de justificatifs + suivi du paiement
+- modif bdd avec `resources/bdd/suivi_paiement.sql` vu qu'avant la validation et la mise en paiement avaient le meme état
+- maintenant la fiche passe de VA (validée) a MP (mise en paiement) puis RB (remboursée)
+- fix footer, il prend enfin toute la largeur en bas de la page
+
+**13/12/2026**
+
+- ajout du bareme kilometrique en fonction du carburant + de la puissance du vehicule (voir `ETAT-FRAIS.docx`)
+- ajout de la colonne `vehicule` dans `fichefrais`. Je l'ai mise dans la fiche vu que le visiteur peut changer de voiture d'un mois a l'autre
+- le comptable choisit le vehicule puis clique sur corriger pour enregistrer. Pour les fiches avant septembre 2026 je garde l'ancien tarif
+
+**15/12/2026**
+
+- ajout bouton imprimer fiche de frais
+- j'ai enlevé la sidebar + le choix du mois a l'impression
+
+**16/12/2026**
+
+- ajout prix unitaires + total de chaque ligne sur la fiche de frais
+- ajout bouton télécharger pdf avec dompdf
+- je recupere le mois de la fiche affichée et l'id du visiteur en session dans `c_etatFrais.php`
+- pour la mise en page du pdf j'ai fait une vue a part `v_fichePdf.php`
+- penser a faire un `composer install` a la racine du projet apres le pull pour avoir dompdf
+
+**17/12/2026 - reste a faire**
+
+- T8, pour l'instant si je clique 3 fois sur télécharger ca me genere 3 fois le pdf. Il faut que je le sauvegarde en dehors de `public` et que je le reutilise si la fiche a pas changé
+- T5, verifier les anciens mdp dans `visiteur` + expliquer le choix d'argon2id et pourquoi on utilise pas md5 ou sha1
+- T3, finir les commentaires des fonctions et regenerer la doc avec phpDocumentor
+- reprendre `script/modif_bdd.txt` pour pouvoir refaire la bdd depuis le debut (mettre le code a2f en varchar(8))
+- refaire les tests visiteur + comptable avec `tests/validation_comptable.md`
